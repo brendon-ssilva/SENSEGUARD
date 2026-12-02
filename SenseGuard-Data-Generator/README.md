@@ -4,6 +4,10 @@ Aplicativo independente do PHP. Diagnóstico da etapa 1 preservado; agora gera o
 
 Referência: `SenseGuard_PI/database/schema.sql`, branch `chore/avaliacao-reestruturacao`, blob `6fa411afe2e9f7d7948427cacbe0f4d05c060c81`; migrations 003 e 006 e `UserController.php`/`Specs.php` da cópia integrada. Perfis: `admin`, `supervisor`, `tecnico`; status `ativo`. Não usa CPF nem tabela `permissao`.
 
+## Abrir por duplo clique (Windows)
+
+Com Python 3.12/3.13 e Tkinter instalados, abra `ABRIR_GERADOR.bat`. Ele cria `.venv` se necessário, instala dependências na primeira execução ou quando requirements.txt mudar, e abre main.py. O primeiro preparo pode exigir internet. Informe manualmente o banco de teste apresentado pelo instalador do SenseGuard; a ferramenta não grava credenciais nem inicia o banco.
+
 ## Atualizar a etapa 1 no Windows
 
 Feche a janela do aplicativo. Extraia o ZIP em uma pasta temporária e copie os arquivos de dentro da pasta `SenseGuard-Data-Generator` sobre a pasta da etapa 1. Preserve `.venv`. Não extraia dentro do repositório PHP.

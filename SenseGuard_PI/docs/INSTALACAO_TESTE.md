@@ -15,3 +15,6 @@
 - O backup utiliza mysqldump em banco de teste; pause o gerador e outras escritas antes da atualização. Não há restauração automática: se o DDL falhar, o assistente bloqueia nova execução no banco marcado como incompleto para evitar repetir alterações parciais. Revise o erro, backup e banco antes de prosseguir. Não há downgrade automático. Se o instalador falhar antes de concluir a primeira instalação, pode deixar banco/configuração parcial; nenhum dado é apagado.
 - Não abre o navegador automaticamente; apresenta o URL. Se Apache usar outra porta, ajuste o endereço. O gerador Python continua independente.
 - Instalação integrada no Windows/XAMPP precisa ser homologada. A simulação de mensagens não comprova entrega real.
+
+## Gerador opcional
+Na pasta irmã SenseGuard-Data-Generator, dê duplo clique em ABRIR_GERADOR.bat. Python 3.12/3.13 com Tkinter deve estar instalado; o primeiro preparo pode exigir internet. Informe o banco exibido pelo instalador e valide a conexão. A instalação e a simulação real ainda precisam ser testadas no Windows. Se já configurou SetEnv para os códigos em uma tentativa anterior, remova somente as diretivas conflitantes referentes a esta instalação de teste e reinicie o Apache; o config gerado verifica conflitos.

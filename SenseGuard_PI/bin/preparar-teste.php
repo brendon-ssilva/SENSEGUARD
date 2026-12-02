@@ -59,6 +59,8 @@ GUARD;
     ];
     foreach ($vars as $name => $value) {
         $guard .= "\nputenv(" . var_export($name . '=' . $value, true) . ");";
+        $guard .= "\nif (getenv(" . var_export($name, true) . ") !== " . var_export($value, true)
+            . ") { throw new RuntimeException('Remova variaveis SetEnv conflitantes do Apache para este ambiente de teste.'); }";
     }
     return $guard . "\nreturn " . var_export([
         'db' => ['host' => '127.0.0.1', 'port' => 3306, 'name' => $db, 'user' => 'root', 'pass' => ''],
@@ -180,7 +182,7 @@ try {
     if ($hasState && $pending !== []) {
         $backup = $backups . '/' . $db . '-' . date('Ymd-His') . '-' . bin2hex(random_bytes(4)) . '.sql';
         echo "Criando backup privado antes de atualizar...\n";
-        sgRun([$xampp . '/mysql/bin/mysqldump.exe', '--host=127.0.0.1', '--port=3306', '--user=root',
+        sgRun([$xampp . '/mysql/bin/mysqldump.exe', '--no-defaults', '--host=127.0.0.1', '--port=3306', '--user=root',
             '--single-transaction', '--skip-lock-tables', '--result-file=' . $backup, $db]);
         sgCheck(is_file($backup) && filesize($backup) > 0, 'Backup nao foi criado; atualizacao cancelada.');
         echo "Backup: {$backup}\n";
