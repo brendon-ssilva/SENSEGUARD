@@ -1,0 +1,35 @@
+/* Identidade operacional SenseGuard: superfícies do login, grade técnica e hierarquia de leitura. */
+:root:not([data-theme="light"]) { --ops-accent: #60a5fa; }
+:root { --ops-accent: var(--blue); }
+.brand-header { border-top: 3px solid var(--blue); padding-block: 20px; }
+.brand-icon { background: linear-gradient(135deg,#1d4ed8,#3b82f6); }
+.nav-button.active { border-inline-start: 3px solid var(--blue); }
+.nav-button { min-height: 42px; }
+.view-wrapper { padding-block: 28px; }
+.operations-intro { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 24px; margin-bottom: 22px; border: 1px solid var(--border); border-left: 3px solid var(--blue); background-color: var(--panel); background-image: linear-gradient(var(--blue-dim) 1px,transparent 1px),linear-gradient(90deg,var(--blue-dim) 1px,transparent 1px); background-size: 48px 48px; border-radius: 12px; }
+.operations-intro h1 { font-size: clamp(23px,3vw,34px); letter-spacing: -.04em; margin-block: 6px; }
+.operations-intro p, .operations-summary span { color: var(--muted); font-size: 13px; }
+.operations-eyebrow { color: var(--blue); font-family: "JetBrains Mono",monospace; font-weight: 600; letter-spacing: .12em; font-size: 11px; }
+.operations-summary { display: grid; gap: 5px; min-width: 160px; padding: 16px; background: var(--panel); border: 1px solid var(--border); }
+.operations-summary strong { color: var(--blue); font-size: 32px; font-family: "JetBrains Mono",monospace; }
+.monitoring-status { padding: 6px 24px; font: 11px "JetBrains Mono",monospace; color: var(--muted); border-bottom: 1px solid var(--border); background: var(--panel); }
+.section-page-title { font-size: clamp(19px,2.2vw,25px); letter-spacing: -.025em; }
+.machine-card { border-top: 3px solid var(--blue-bdr); gap: 16px; }
+.machine-card-title { font-size: 16px; }
+.machine-card:focus-within { border-color: var(--blue); }
+.monitor-action { color: var(--blue); background: var(--blue-dim); border-color: var(--blue-bdr); }
+.monitor-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
+.monitor-controls label { display: grid; gap: 6px; min-width: 0; }
+.monitor-summary { padding: 12px; margin-block: 12px; border-left: 3px solid var(--blue); background: var(--surface); }
+.monitor-chart { width: 100%; height: auto; display: block; margin-top: 12px; border-bottom: 1px solid var(--border); }
+.monitor-chart text { font: 11px "JetBrains Mono",monospace; fill: var(--muted); }
+.monitor-band { fill: var(--emerald-dim); }
+.monitor-limit { stroke: var(--emerald); stroke-dasharray: 4 4; }
+.monitor-line { stroke: var(--blue); fill: none; stroke-width: 2; }
+.monitor-point { fill: var(--blue); }
+.monitor-outlier { fill: var(--crimson); stroke: var(--fg); }
+.monitor-axis { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 11px; margin-bottom: 12px; }
+.machine-monitor details { margin-top: 12px; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+@media(max-width: 700px) { .operations-intro { flex-direction: column; align-items: stretch; padding: 16px; } .monitor-controls { grid-template-columns: 1fr; } .monitor-axis { flex-wrap: wrap; } .monitoring-status { padding-inline: 12px; } }
+@media(prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }

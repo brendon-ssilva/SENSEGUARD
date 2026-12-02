@@ -166,11 +166,12 @@ function renderRecentOrders() {
 
 export function renderDashboard() {
   const kpis = buildKpis();
-  const html = `<div class="view-wrapper">${renderAlerts(state.sensors)}${renderKpis(kpis)}${renderCharts()}${renderRecentOrders()}</div>`;
+  const html = `<div class="view-wrapper"><header class="operations-intro"><div><span class="operations-eyebrow">CENTRAL DE OPERAÇÕES</span><h1>Visão operacional</h1><p>Máquinas, sensores e manutenção em um único painel.</p></div><div class="operations-summary"><strong>${state.sensors.filter(s => s.status === "alerta" || s.status === "offline").length}</strong><span>Sensores em alerta ou offline</span></div></header>${renderAlerts(state.sensors)}${renderKpis(kpis)}${renderCharts()}${renderRecentOrders()}</div>`;
 
   return {
     html,
     after() {
+      if (state.livePaint) return;
       for (const kpi of kpis) countUp(document.getElementById(`kpi-${kpi.id}`), kpi.val, { duration: 0.8 });
     },
   };

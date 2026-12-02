@@ -95,6 +95,13 @@ final class ApiHandler
 
         $router->add('readings-query', 'POST', static fn (Request $r): Response => $make(ReadingController::class)->search($r));
 
+        // Snapshot operacional sem dados pessoais, usado pela atualização periódica.
+        $router->add('monitoring', 'GET', static fn (Request $r): Response => Response::json([
+            'machines' => $make(MachineController::class)->listAll(),
+            'sensors' => $make(SensorController::class)->listAll(),
+            'orders' => $make(OrderController::class)->listAll(),
+        ]));
+
         // Carga inicial do painel: todas as listas e o catálogo de valores em uma só chamada.
         $router->add('all', 'GET', static fn (Request $r): Response => Response::json([
             'users' => $make(UserController::class)->listAll(),

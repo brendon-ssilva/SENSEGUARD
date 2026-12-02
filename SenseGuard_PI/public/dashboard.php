@@ -56,6 +56,7 @@ $csrfToken = View::e($app->csrf()->token());
     <link rel="stylesheet" href="<?= View::asset('assets/css/responsive.css') ?>" />
     <link rel="stylesheet" href="<?= View::asset('assets/css/settings.css') ?>" />
     <link rel="stylesheet" href="<?= View::asset('assets/css/theme.css') ?>" />
+    <link rel="stylesheet" href="<?= View::asset('assets/css/operations.css') ?>" />
     <script src="<?= View::asset('assets/js/theme-init.js') ?>"></script>
   </head>
   <body>
@@ -123,6 +124,7 @@ $csrfToken = View::e($app->csrf()->token());
 
       <div id="main_content_area" class="main-content-area">
         <header id="topbar_header" class="topbar-header"></header>
+        <div id="monitoring_status" class="monitoring-status" role="status">Aguardando dados</div>
         <main id="view_container" class="view-container"></main>
       </div>
     </div>

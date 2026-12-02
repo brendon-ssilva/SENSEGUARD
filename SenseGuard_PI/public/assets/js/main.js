@@ -1,7 +1,7 @@
 /* Ponto de entrada do painel: registra views e ações e carrega os dados iniciais. */
 import { initEvents, registerActions, registerInputs } from "./events.js";
 import { fetchJson } from "./api.js";
-import { refreshAllData } from "./data.js";
+import { refreshAllData, startMonitoring } from "./data.js";
 import { registerShell, registerView } from "./view-host.js";
 import { renderNav, renderTopbar, navActions } from "./shell.js";
 import { renderCurrentUser, showProfileError, logout } from "./session.js";
@@ -65,6 +65,7 @@ async function boot() {
   });
 
   await Promise.allSettled([profile, data]);
+  startMonitoring();
 }
 
 boot();

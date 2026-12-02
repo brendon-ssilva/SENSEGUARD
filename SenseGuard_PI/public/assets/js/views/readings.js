@@ -83,16 +83,18 @@ export function renderReadings() {
         return Object.fromEntries(new FormData(form));
       }
 
-      async function load(filters, targetPage) {
+      async function load(filters, targetPage, silent = false) {
         activeController?.abort();
         const controller = new AbortController();
         activeController = controller;
         const current = () => form.isConnected && activeController === controller && !controller.signal.aborted;
-        submit.disabled = previous.disabled = next.disabled = true;
+        if (!silent) submit.disabled = previous.disabled = next.disabled = true;
         table.setAttribute("aria-busy", "true");
         status.classList.remove("text-crimson");
-        status.textContent = "Consultando medições...";
-        showPlaceholder(tbody, "Carregando...");
+        if (!silent) {
+          status.textContent = "Consultando medições...";
+          showPlaceholder(tbody, "Carregando...");
+        }
         try {
           const data = await apiFetch("api.php?entity=readings-query", {
             method: "POST", body: { ...filters, page: targetPage }, signal: controller.signal,
@@ -107,15 +109,18 @@ export function renderReadings() {
           else showPlaceholder(tbody, "Nenhuma medição encontrada.");
           pageLabel.textContent = "Página " + page;
           status.textContent = data.rows.length + " medição(ões) nesta página." +
-            (data.limitReached ? " Limite de navegação atingido. Refine os filtros." : "");
+            (data.limitReached ? " Limite de navegação atingido. Refine os filtros." : "") +
+            " · Atualizado às " + new Date().toLocaleTimeString("pt-BR");
           previous.disabled = page <= 1;
           next.disabled = !data.hasNext;
         } catch (error) {
           if (!current()) return;
           status.classList.add("text-crimson");
           status.textContent = error?.message || "Não foi possível consultar as medições.";
-          showPlaceholder(tbody, "Não foi possível carregar os resultados. Tente aplicar os filtros novamente.");
-          pageLabel.textContent = "Consulta não concluída";
+          if (!silent) {
+            showPlaceholder(tbody, "Não foi possível carregar os resultados. Tente aplicar os filtros novamente.");
+            pageLabel.textContent = "Consulta não concluída";
+          } else status.textContent = "Conexão instável. Exibindo a última consulta.";
         } finally {
           if (current()) {
             submit.disabled = false;
@@ -140,6 +145,15 @@ export function renderReadings() {
         if (!next.disabled) void load(applied, page + 1);
       });
       void load(collect(), 1);
+      // Não desloca páginas antigas quando chegam novas medições.
+      async function tick() {
+        if (!form.isConnected) return;
+        if (!document.hidden && !activeController && page === 1 && !form.contains(document.activeElement) && !table.contains(document.activeElement)) {
+          await load(applied, 1, true);
+        }
+        if (form.isConnected) window.setTimeout(tick, 15000);
+      }
+      window.setTimeout(tick, 15000);
     },
   };
 }

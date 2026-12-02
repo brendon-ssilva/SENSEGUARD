@@ -8,6 +8,7 @@ import { openModal, closeModal, markInvalidField } from "../ui/modal.js";
 import { toastError } from "../ui/toast.js";
 import { saveEntity, deleteEntity, searchMachines, getMachineById } from "../api.js";
 import { refreshAllData } from "../data.js";
+import { openMachineMonitor } from "./machine-monitor.js";
 import { renderView, renderChrome } from "../view-host.js";
 import { MACHINE_STATUS, SENSOR_STATUS, SENSOR_TYPE_LABELS } from "../constants.js";
 
@@ -15,6 +16,7 @@ const FILTERS = [
   ["all", "Todas"],
   ["operando", "Operando"],
   ["alerta", "Alerta"],
+  ["critico", "Crítico"],
   ["manutencao", "Manutenção"],
   ["inativo", "Inativo"],
 ];
@@ -96,13 +98,14 @@ function machineCard(machine) {
         data-id="${h(machine.id)}">
         Detalhes
       </button>
+      <button class="action-button-outline monitor-action" data-action="machines.monitor" data-id="${h(machine.id)}">Monitoramento ${I.trend}</button>
     </div>
   </div>`;
 }
 
 export function renderMachines() {
   const { machines, machineFilter, machineQuery } = state;
-  const source = machineQuery.trim() ? (searchResults ?? []) : machines;
+  const source = machineQuery.trim() ? (searchResults ?? []).map(result => machines.find(m => m.id === result.id) || result) : machines;
   const filtered = source.filter(
     (m) => machineFilter === "all" || m.status === machineFilter,
   );
@@ -268,6 +271,7 @@ async function showMachineDetails({ id }) {
 
 export const machineActions = {
   "machines.openDetails": showMachineDetails,
+  "machines.monitor": ({ id }) => openMachineMonitor(id),
   "machines.setFilter"({ value: filter }) {
     state.machineFilter = filter;
     renderView();
