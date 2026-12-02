@@ -1,0 +1,25 @@
+SenseGuard — melhorias técnicas
+
+1. Segurança da conta
+- Validação de formato e unicidade de e-mail no cadastro. Confirmação de posse por código temporário; o endereço novo só substitui o antigo após verificação.
+- Contas existentes continuam acessíveis. O usuário pode verificar o e-mail nas configurações.
+- 2FA opcional por SMS, vinculado a telefone verificado e precedido de reautenticação. Login só estabelece sessão após o segundo fator.
+- Alteração/desativação de 2FA exige senha e fator anterior. Dez códigos de recuperação aleatórios, armazenados somente como hashes e consumidos uma única vez.
+- Recuperação por e-mail verificado; quando há 2FA, exige também SMS ou código de recuperação. Alteração de senha revoga sessões por versão das credenciais.
+- OTP gerado com random_int, validade de dez minutos, HMAC-SHA256 com segredo externo, cinco tentativas por desafio, intervalo de reenvio e limites persistentes por conta, IP e destino.
+- Prepared statements, transações, CSRF, cookies seguros em HTTPS, mensagens genéricas de recuperação e auditoria sem códigos ou senhas. Administradores não substituem credenciais de contas existentes pelo CRUD.
+- Brevo e Twilio via HTTPS; configuração por ambiente, sem credenciais fixas. Transporte de arquivos restrito ao desenvolvimento e fora da raiz pública.
+
+2. Monitoramento e interface
+- Polling sequencial a cada dez segundos no painel e quinze segundos no histórico e monitor individual. Pausa durante edição e abas ocultas; tratamento de falhas e indicação de sincronização.
+- Consulta da última medição válida por sensor para refletir coletas recentes, inclusive inserções no histórico. Consultas limitadas à organização.
+- Estado administrativo da máquina preservado e separado das condições dos sensores. Indicadores e alertas baseados nas medições e limites cadastrados.
+- Monitor individual com seleção de sensor, período de 1 h, 24 h ou 7 dias, até 300 coletas, gráfico SVG com faixa de tolerância, pontos fora do limite, unidades, data/hora e tabela alternativa.
+- Identidade industrial, superfícies e hierarquia inspiradas no login original, sem alterar sua identidade; temas e componentes existentes reaproveitados.
+- Filtros do histórico preservados; atualização automática na primeira página para não deslocar páginas antigas. CSS responsivo e elementos com foco e rótulos.
+
+3. Organização e testes
+- Controladores, repositórios e serviços separados; migração aditiva, sem remover registros existentes; gerador de dados de teste preservado.
+- Validação unitária de formato, normalização de telefone e política de senha preparada. Guia de homologação inclui cenários de abuso, sessões, consultas, interface e latência.
+- A implementação necessita de homologação integrada com MySQL/MariaDB, navegador e gerador. Entrega real de mensagens, desempenho, latência e acessibilidade visual não foram comprovados neste ambiente.
+- A recuperação usa entrega síncrona: diferenças temporais ainda podem permitir inferências sobre contas. SMS também possui riscos de SIM swap. Revisar retenção de dados, contratos de operadores, TLS, proteção de segredos e monitoramento antes de produção.

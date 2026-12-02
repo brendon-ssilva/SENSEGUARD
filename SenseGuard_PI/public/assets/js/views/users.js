@@ -20,7 +20,7 @@ function userRow(user, index) {
 
   return `<tr>
     <td><div class="user-cell"><div class="user-avatar tone-${tone}">${h(avatarInitials(user.name))}</div><span class="user-name-cell">${h(user.name)}</span></div></td>
-    <td class="table-cell-mono">${h(user.email)}</td>
+    <td class="table-cell-mono">${h(user.email)} <span class="text-muted">${user.emailVerified ? "· Verificado" : "· Não verificado"}</span></td>
     <td class="table-cell-mono">${h(user.phone)}</td>
     <td>${badge(role.cls, role.label)}</td>
     <td>${dot(active ? "emerald" : "muted", active ? "Ativo" : "Inativo")}</td>
@@ -62,7 +62,7 @@ function userForm(user) {
   return `<div class="form-grid-layout">
     <div class="form-field-group full-width"><label class="form-input-label" for="f-name">Nome completo</label><input id="f-name" data-field="name" class="form-input-field" value="${h(user?.name || "")}" placeholder="Ex: João da Silva"></div>
     <div class="form-field-group full-width"><label class="form-input-label" for="f-email">E-mail</label><input id="f-email" data-field="email" type="email" class="form-input-field" value="${h(user?.email || "")}" placeholder="joao@empresa.com" required ${user ? "readonly" : ""}></div>
-    <div class="form-field-group full-width"><label class="form-input-label" for="f-password">Senha ${user ? "(alterada pelo titular)" : ""}</label><input id="f-password" data-field="password" type="password" class="form-input-field" autocomplete="new-password" minlength="8" maxlength="72" placeholder="${user ? "Configurações da conta" : "Mínimo de 8 caracteres"}" ${user ? "disabled" : ""}></div>
+    <div class="form-field-group full-width"><label class="form-input-label" for="f-password">Senha ${user ? "(alterada pelo titular)" : ""}</label><input id="f-password" data-field="password" type="password" class="form-input-field" autocomplete="new-password" minlength="12" maxlength="72" placeholder="${user ? "Configurações da conta" : "Mínimo de 12 caracteres"}" ${user ? "disabled" : ""}></div>
     <div class="form-field-group"><label class="form-input-label" for="f-phone">Telefone</label><input id="f-phone" data-field="phone" class="form-input-field" value="${h(user?.phone || "")}" placeholder="(11) 99999-9999"></div>
     <div class="form-field-group"><label class="form-input-label" for="f-role">Cargo</label><select id="f-role" data-field="role" class="form-input-field">${roles}</select></div>
     <div class="form-field-group"><label class="form-input-label" for="f-status">Status</label><select id="f-status" data-field="status" class="form-input-field">${statuses}</select></div>
@@ -84,9 +84,10 @@ async function save() {
   const isEdit = Boolean(state.editingId);
   const passwordBytes = new TextEncoder().encode(password).length;
 
+  if (!document.getElementById("f-email")?.validity.valid) return invalid("Informe um e-mail válido.", "email");
   if (!name || !email) return invalid("Preencha o nome e o e-mail.", name ? "email" : "name");
-  if (!isEdit && (password.length < 8 || passwordBytes > 72)) return invalid("A senha é obrigatória e deve ter entre 8 e 72 bytes.", "password");
-  if (isEdit && password && (password.length < 8 || passwordBytes > 72)) return invalid("A nova senha deve ter entre 8 e 72 bytes.", "password");
+  if (!isEdit && (passwordBytes < 12 || passwordBytes > 72)) return invalid("A senha é obrigatória e deve ter entre 12 e 72 bytes.", "password");
+  if (isEdit && password && (passwordBytes < 12 || passwordBytes > 72)) return invalid("A nova senha deve ter entre 12 e 72 bytes.", "password");
 
   const payload = {
     name,

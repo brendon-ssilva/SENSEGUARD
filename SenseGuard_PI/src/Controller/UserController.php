@@ -122,10 +122,7 @@ final class UserController extends ResourceController
 
         $password = $input['password'] ?? null;
         if ($isCreate || ($password !== null && $password !== '')) {
-            if (!is_string($password) || strlen($password) < 8 || strlen($password) > 72) {
-                throw new ApiException(422, 'A senha deve ter entre 8 e 72 bytes.', 'password');
-            }
-            $data['senha'] = password_hash($password, PASSWORD_DEFAULT);
+            $data['senha'] = password_hash(\SenseGuard\Auth\AccountSecurity::password($password), PASSWORD_DEFAULT);
         }
 
         return $data;

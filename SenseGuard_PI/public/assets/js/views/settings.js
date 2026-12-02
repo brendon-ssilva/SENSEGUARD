@@ -46,46 +46,6 @@ function showNotice(message, type = "success") {
   }, 4200);
 }
 
-function securityModal(action) {
-  const isEmail = action === "email";
-  const title = isEmail ? "Alteração de e-mail" : "Alteração de senha";
-  const description = isEmail
-    ? "Para trocar o endereço de e-mail, será necessário confirmar sua identidade por uma etapa adicional de segurança (2FA)."
-    : "Para trocar a senha, será necessário confirmar sua identidade por uma etapa adicional de segurança (2FA).";
-
-  const overlay = document.createElement("div");
-  overlay.className = "settings-modal-backdrop";
-  overlay.innerHTML = `
-    <section class="settings-security-modal" role="dialog" aria-modal="true" aria-labelledby="settings-security-title">
-      <div class="settings-modal-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/><path d="M12 14v3"/></svg>
-      </div>
-      <h3 id="settings-security-title">${title}</h3>
-      <p>${description}</p>
-      <div class="settings-security-note">Nenhuma alteração será aplicada nesta tela. A atualização só poderá ser concluída depois que o fluxo de verificação em duas etapas estiver disponível e for validado pelo servidor.</div>
-      <div class="settings-modal-actions">
-        <button type="button" class="settings-button secondary" data-close-security>Voltar</button>
-        <button type="button" class="settings-button primary" data-close-security>Entendi</button>
-      </div>
-    </section>`;
-
-  document.body.appendChild(overlay);
-  const closeButtons = overlay.querySelectorAll("[data-close-security]");
-  const close = () => {
-    document.removeEventListener("keydown", onKeydown);
-    overlay.remove();
-  };
-  const onKeydown = (event) => {
-    if (event.key === "Escape") close();
-  };
-  closeButtons.forEach((button) => button.addEventListener("click", close));
-  overlay.addEventListener("click", (event) => {
-    if (event.target === overlay) close();
-  });
-  document.addEventListener("keydown", onKeydown);
-  closeButtons[0]?.focus();
-}
-
 function buildHtml(user) {
 
   const name = typeof user?.name === "string" ? user.name : "";

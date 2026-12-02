@@ -97,7 +97,7 @@ export function renderReadings() {
         }
         try {
           const data = await apiFetch("api.php?entity=readings-query", {
-            method: "POST", body: { ...filters, page: targetPage }, signal: controller.signal,
+            method: "POST", body: { ...filters, page: targetPage }, signal: controller.signal, headers: silent ? { "X-SenseGuard-Poll": "1" } : {},
           });
           if (!current()) return;
           if (!data || !Array.isArray(data.rows) || data.page !== targetPage || typeof data.hasNext !== "boolean") {

@@ -27,7 +27,7 @@ SenseGuard_PI/
 │   └── Controller/          um controller por recurso
 ├── config/                  config.local.php (não vai para o Git) e o exemplo
 ├── database/
-│   ├── migrations/          001…010 (histórico versionado do banco)
+│   ├── migrations/          001…011 (histórico versionado do banco)
 │   ├── seeds/               dados opcionais (usuário de teste — só desenvolvimento)
 │   └── schema.sql           instalação limpa (gerado a partir das migrações)
 ├── bin/                     migrate.php, criar-admin.php e gestão de tokens (criar/listar/revogar)
@@ -146,3 +146,7 @@ o código desenvolvido.
 ## Consulta dinâmica de medições
 
 No menu **Histórico de leituras**, filtre por sensor/máquina, tipo, origem, período e ordenação, sem recarregar o painel. A consulta usa POST JSON com sessão e CSRF e retorna até 50 medições por página. Consulte [FILTROS_DINAMICOS.md](docs/FILTROS_DINAMICOS.md) para arquitetura, instalação com o gerador, segurança, privacidade e validações executadas/pendentes.
+
+## Segurança da conta e monitoramento contínuo
+
+Consulte [melhorias.txt](melhorias.txt) e [SEGURANCA_MONITORAMENTO.md](docs/SEGURANCA_MONITORAMENTO.md) para configurar os provedores, executar a migração 011 e homologar os fluxos novos. As evidências anteriores não abrangem estas funcionalidades.
