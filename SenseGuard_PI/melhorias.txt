@@ -20,6 +20,6 @@ SenseGuard — melhorias técnicas
 
 3. Organização e testes
 - Controladores, repositórios e serviços separados; migração aditiva, sem remover registros existentes; gerador de dados de teste preservado.
-- Validação unitária de formato, normalização de telefone e política de senha preparada. Guia de homologação inclui cenários de abuso, sessões, consultas, interface e latência.
+- Validação isolada: oito verificações de formato de e-mail, telefone e senha passaram em PHP CLI (métodos copiados, sem banco). Quatro verificações da função de gráfico extraída do módulo passaram em JavaScript: vazio, limites inclusivos, faixa e escape de HTML. Testes automatizados correspondentes preparados. Guia de homologação inclui cenários de abuso, sessões, consultas, interface e latência.
 - A implementação necessita de homologação integrada com MySQL/MariaDB, navegador e gerador. Entrega real de mensagens, desempenho, latência e acessibilidade visual não foram comprovados neste ambiente.
 - A recuperação usa entrega síncrona: diferenças temporais ainda podem permitir inferências sobre contas. SMS também possui riscos de SIM swap. Revisar retenção de dados, contratos de operadores, TLS, proteção de segredos e monitoramento antes de produção.
