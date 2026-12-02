@@ -11,6 +11,8 @@ if (PHP_VERSION_ID < 80100) {
     exit(1);
 }
 
+require __DIR__ . '/test-install-selection.php';
+
 function sgCheck(bool $ok, string $message): void
 {
     if (!$ok) {
@@ -111,6 +113,7 @@ try {
     $stateFile = $private . '/instalacao.json';
     $configFile = $project . '/config/config.local.php';
     $hasState = is_file($stateFile);
+    $previousDb = null;
     $state = $hasState ? json_decode((string) file_get_contents($stateFile), true, 512, JSON_THROW_ON_ERROR) : null;
     $allowed = ['senseguard_teste', 'senseguard_homologacao'];
     if ($hasState) {
@@ -118,6 +121,7 @@ try {
             && is_string($state['key'] ?? null) && preg_match('/^[a-f0-9]{64}$/D', $state['key']) === 1,
             'Registro privado invalido. Nao sera recriado automaticamente.');
         $db = $state['db'];
+        $previousDb = $db;
         $key = $state['key'];
         $config = sgConfig($db, $key, $outbox);
         sgCheck(!file_exists($configFile) || hash_equals($config, (string) file_get_contents($configFile)),
@@ -139,47 +143,68 @@ try {
         return (int) $query->fetchColumn() !== 0;
     };
 
-    if (!$hasState) {
-        $db = '';
-        foreach ($allowed as $candidate) {
-            if (!$exists($candidate)) {
-                $db = $candidate;
-                break;
+    $occupied = array_values(array_filter($allowed, $exists));
+    $ownership = 'absent';
+    if ($previousDb !== null && in_array($previousDb, $occupied, true)) {
+        $server->exec('USE ' . $previousDb);
+        $ownership = 'foreign';
+        if ($server->query("SHOW TABLES LIKE 'sg_local_install'")->fetchColumn() !== false) {
+            $marker = $server->prepare('SELECT estado FROM sg_local_install WHERE owner = ?');
+            $marker->execute([hash('sha256', $state['key'])]);
+            $status = $marker->fetchColumn();
+            if ($status !== false) {
+                $ownership = $status === 'pronto' ? 'ready' : 'incomplete';
             }
         }
-        sgCheck($db !== '', 'Os dois bancos de teste ja existem e nao pertencem ao assistente. Nenhum sera alterado.');
+    }
+    $selection = sgSelectDatabase($allowed, $occupied, $previousDb, $ownership);
+    $db = $selection['db'];
+    $mode = $selection['mode'];
+    $fresh = $mode !== 'update';
+    if ($fresh) {
         $key = bin2hex(random_bytes(32));
         $config = sgConfig($db, $key, $outbox);
-        echo "Novo banco isolado: {$db}\n";
+        if ($mode === 'recover') {
+            echo "Banco anterior ausente ou sem marcador correspondente: {$previousDb}\n";
+            echo "Novo banco isolado: {$db}. Nenhum banco existente sera alterado.\n";
+            echo "O registro anterior sera arquivado. A nova instalacao tera novas credenciais de seguranca.\n";
+            echo "Feche as versoes antigas e limpe os cookies do SenseGuard antes de entrar.\n";
+        } else {
+            echo "Novo banco isolado: {$db}\n";
+        }
     } else {
-        sgCheck($exists($db), 'Banco gerenciado ausente. Nenhum banco sera recriado automaticamente.');
         echo "Banco de teste gerenciado: {$db}\n";
     }
-    echo "Digite SIM e pressione Enter para preparar este ambiente local: ";
-    sgCheck(strtoupper(trim((string) fgets(STDIN))) === 'SIM', 'Operacao cancelada.');
+    $confirmation = $mode === 'recover' ? 'REINSTALAR' : 'SIM';
+    echo "Digite {$confirmation} e pressione Enter para preparar este ambiente local: ";
+    sgCheck(strtoupper(trim((string) fgets(STDIN))) === $confirmation, 'Operacao cancelada.');
 
-    if (!$hasState) {
-        // Sem IF NOT EXISTS: falha se outra operacao criar o nome em paralelo.
+    if ($fresh) {
+        // Sem IF NOT EXISTS: nunca adota banco criado em paralelo.
         $server->exec('CREATE DATABASE ' . $db . ' CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
     }
-    $server->exec('USE ' . $db); // nome restrito a lista fixa acima
+    $server->exec('USE ' . $db);
     $owner = hash('sha256', $key);
-    if (!$hasState) {
+    if ($fresh) {
         $server->exec("CREATE TABLE sg_local_install (owner CHAR(64) PRIMARY KEY, estado VARCHAR(16) NOT NULL) ENGINE=InnoDB");
         $insert = $server->prepare("INSERT INTO sg_local_install (owner, estado) VALUES (?, 'preparando')");
         $insert->execute([$owner]);
+        if ($mode === 'recover') {
+            // Apenas arquivos reconhecidos pelo assistente. Arquivos de recuperacao
+            // ficam fora da raiz web; nunca remove banco ou backup anterior.
+            $suffix = date('Ymd-His') . '-' . bin2hex(random_bytes(4));
+            sgCheck(rename($stateFile, $backups . '/instalacao-' . $suffix . '.json'),
+                'Nao foi possivel arquivar o registro anterior.');
+            if (file_exists($configFile)) {
+                sgCheck(rename($configFile, $backups . '/config-' . $suffix . '.php'),
+                    'Nao foi possivel arquivar a configuracao anterior.');
+            }
+        }
         sgWriteNew($stateFile, json_encode(['db' => $db, 'key' => $key], JSON_THROW_ON_ERROR));
-    } else {
-        sgCheck($server->query("SHOW TABLES LIKE 'sg_local_install'")->fetchColumn() !== false,
-            'Banco sem marcador de propriedade. Nenhuma alteracao permitida.');
-        $marker = $server->prepare('SELECT estado FROM sg_local_install WHERE owner = ?');
-        $marker->execute([$owner]);
-        sgCheck($marker->fetchColumn() === 'pronto',
-            'Banco nao reconhecido ou instalacao anterior incompleta. Nao repita migracoes DDL; revise/restaure o backup.');
     }
 
     $pending = sgMigrations($server, $project);
-    if ($hasState && $pending !== []) {
+    if (!$fresh && $pending !== []) {
         $backup = $backups . '/' . $db . '-' . date('Ymd-His') . '-' . bin2hex(random_bytes(4)) . '.sql';
         echo "Criando backup privado antes de atualizar...\n";
         sgRun([$xampp . '/mysql/bin/mysqldump.exe', '--no-defaults', '--host=127.0.0.1', '--port=3306', '--user=root',
@@ -190,14 +215,23 @@ try {
     if (!file_exists($configFile)) {
         sgWriteNew($configFile, $config);
     }
-    if ($pending !== [] || !$hasState) {
+    if ($pending !== [] || $fresh) {
         $server->exec("UPDATE sg_local_install SET estado = 'preparando'");
         sgRun([PHP_BINARY, $project . '/bin/migrate.php']);
         sgCheck(sgMigrations($server, $project) === [], 'Ainda existem migracoes pendentes.');
-        if (!$hasState) {
+        if ($fresh) {
             $seed = file_get_contents($project . '/database/seeds/dev_usuario_teste.sql');
             sgCheck(is_string($seed), 'Seed de demonstracao nao encontrado.');
             $server->exec($seed);
+            $admin = $server->query("SELECT senha FROM usuario WHERE email = 'admin.teste@senseguard.local' AND role = 'admin' AND status = 'ativo'")->fetchColumn();
+            sgCheck(is_string($admin) && password_verify('SenseGuard@123', $admin), 'Administrador inicial nao foi criado corretamente.');
+            // Evita reutilizar uma sessao antiga do administrador apos recriar o banco.
+            $version = $server->prepare("UPDATE usuario SET versao_sessao = ? WHERE email = 'admin.teste@senseguard.local'");
+            $version->execute([random_int(1, 2147483647)]);
+        }
+        sgCheck(sgMigrations($server, $project) === [], 'Migracoes pendentes.');
+        foreach (['vw_sg_maquinas_sensores','vw_sg_ordens_detalhadas','vw_sg_indicadores'] as $view) {
+            $server->query('SELECT * FROM ' . $view . ' LIMIT 0');
         }
         $server->exec("UPDATE sg_local_install SET estado = 'pronto'");
     }
@@ -205,7 +239,7 @@ try {
     $url = 'http://localhost/' . implode('/', array_map('rawurlencode', explode('/', $relative))) . '/public/';
     echo "\nAmbiente pronto. Banco: {$db}\n";
     echo "Endereco (Apache na porta padrao): {$url}\n";
-    if (!$hasState) {
+    if ($fresh) {
         echo "Usuario inicial: admin.teste@senseguard.local\nSenha inicial: SenseGuard@123\n";
     } else {
         echo "Contas e senhas existentes foram preservadas.\n";

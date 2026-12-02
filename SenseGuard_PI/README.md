@@ -37,7 +37,7 @@ SenseGuard_PI/
 
 ## Instalação rápida de teste (Windows/XAMPP)
 
-Extraia em `htdocs`, inicie Apache e MySQL e dê duplo clique em `PREPARAR_TESTE.bat`. Confirme `SIM`. O assistente prepara um banco isolado e as mensagens simuladas, sem digitar comandos PHP. Em novos downloads, reutiliza somente o banco que ele criou e faz backup antes de migrations pendentes. Para abrir o gerador, use `SenseGuard-Data-Generator/ABRIR_GERADOR.bat` (Python previamente instalado). Leia [INSTALACAO_TESTE.md](docs/INSTALACAO_TESTE.md) para as restrições e recuperação de falhas.
+Extraia em `htdocs`, inicie Apache e MySQL e dê duplo clique em `PREPARAR_TESTE.bat`. Confirme `SIM`. O assistente prepara um banco isolado e as mensagens simuladas, sem digitar comandos PHP. Em novos downloads, reutiliza somente o banco que ele criou e faz backup antes de migrations pendentes. Se o banco registrado foi excluído ou substituído, permite reinstalar em um nome livre após confirmação REINSTALAR. Não importe schema.sql para usar o assistente. Para abrir o gerador, use `SenseGuard-Data-Generator/ABRIR_GERADOR.bat` (Python previamente instalado). Leia [INSTALACAO_TESTE.md](docs/INSTALACAO_TESTE.md) para as restrições e recuperação de falhas.
 
 ## Instalação no XAMPP (manual)
 
@@ -88,7 +88,7 @@ Detalhes (lote, histórico, erros) em [`docs/API.md`](docs/API.md).
 
 Cada token pertence a uma organização (`--corporacao` obrigatório). Permissões: `readings:write` (padrão) e `sensors:read`; `imports:*` são reservadas, sem endpoints nesta versão. A restrição por IP/CIDR é opcional. Use `php bin/listar-tokens.php --corporacao=ID` e `php bin/revogar-token.php --id=ID_DO_TOKEN` (substitua os IDs). O token é mostrado uma única vez; guarde-o em um cofre de segredos. Não há expiração automática, faça rotação conforme a política do ambiente.
 
-Após backup, aplique as migrations 009 e 010 no banco de homologação da branch. A migration 008 de relatórios continua intacta. Em instalação limpa com `schema.sql`, execute também o migrador para instalar as views. Se já aplicou as migrations 008/009 do ZIP independente v3.1, consulte a nota de reconciliação em [docs/API.md](docs/API.md) antes de executar o migrador.
+Após backup, aplique as migrations 009 e 010 no banco de homologação da branch. A migration 008 de relatórios continua intacta. O `schema.sql` inclui agora as três views da migração 008; use o migrador para verificar migrações pendentes em instalações anteriores. Se já aplicou as migrations 008/009 do ZIP independente v3.1, consulte a nota de reconciliação em [docs/API.md](docs/API.md) antes de executar o migrador.
 
 ## Testes e qualidade
 
