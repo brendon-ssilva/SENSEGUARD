@@ -9,6 +9,7 @@ use SenseGuard\Http\Request;
 use SenseGuard\Http\Response;
 use SenseGuard\Repository\ReadingRepository;
 use SenseGuard\Repository\SensorRepository;
+use SenseGuard\Repository\MachineRepository;
 
 /** Histórico de leituras de um sensor (usuário autenticado por sessão). */
 final class ReadingController extends ApiController
@@ -46,7 +47,13 @@ final class ReadingController extends ApiController
         $limit = $request->queryInt('limit', 1, 1000) ?? 100;
         $offset = $request->queryInt('offset', 0, 1000000) ?? 0;
 
-        $rows = (new ReadingRepository($this->ctx->pdo, $corporationId))->history($sensorId, $limit, $offset);
+        $machineId = $request->queryInt('machineId', 1, PHP_INT_MAX);
+        if ($machineId !== null && !(new MachineRepository($this->ctx->pdo, $corporationId))->exists($machineId)) {
+            throw new ApiException(404, 'Máquina não encontrada.');
+        }
+        $hours = $request->queryInt('hours', 1, 168);
+        $since = $hours === null ? null : date('Y-m-d H:i:s', time() - $hours * 3600);
+        $rows = (new ReadingRepository($this->ctx->pdo, $corporationId))->history($sensorId, $limit, $offset, $machineId, $since);
 
         return Response::json(array_map(static fn (array $row): array => [
             'id' => (string) $row['id_medida'],

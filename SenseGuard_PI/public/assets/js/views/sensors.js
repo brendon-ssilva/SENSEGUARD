@@ -98,7 +98,7 @@ function sensorForm(sensor) {
     ${text("location", "f-location", "Localização", sensor?.location, "Ex: Galpão A")}
     ${number("minThreshold", "f-min", "Valor Mínimo", sensor?.minThreshold ?? 0)}
     ${number("maxThreshold", "f-max", "Valor Máximo", sensor?.maxThreshold ?? 100)}
-    ${number("currentValue", "f-val", "Leitura Atual", sensor?.currentValue ?? 0)}
+    ${number("currentValue", "f-val", "Leitura Atual", sensor?.storedValue ?? sensor?.currentValue ?? 0)}
     <div class="form-field-group"><label class="form-input-label" for="f-status">Status</label><select id="f-status" data-field="status" class="form-input-field">
       <option value="online" ${storedOffline ? "" : "selected"}>Automático (pela leitura e limites)</option>
       <option value="offline" ${storedOffline ? "selected" : ""}>Offline</option>
@@ -142,7 +142,7 @@ async function save() {
     machineId: value("f-machine") || null,
   };
   // Só marca nova data de leitura quando a leitura foi digitada/alterada manualmente.
-  if (!previous || Number(previous.currentValue) !== currentValue) payload.lastReadingAt = localDateTime();
+  if (!previous || Number(previous.storedValue ?? previous.currentValue) !== currentValue) payload.lastReadingAt = localDateTime();
 
   try {
     await saveEntity("sensors", state.editingId, payload);

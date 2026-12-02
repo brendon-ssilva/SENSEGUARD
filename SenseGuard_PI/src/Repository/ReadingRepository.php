@@ -57,14 +57,15 @@ final class ReadingRepository
     }
 
     /** @return list<array<string, mixed>> Mais recentes primeiro; leituras anuladas não aparecem. */
-    public function history(int $sensorId, int $limit, int $offset = 0): array
+    public function history(int $sensorId, int $limit, int $offset = 0, ?int $machineId = null, ?string $since = null): array
     {
-        $stmt = $this->pdo->prepare(
-            'SELECT id_medida, id_sensor, id_maquina, valor, data_hora, origem FROM dados
-             WHERE id_sensor = ? AND id_corporacao = ? AND anulada_em IS NULL
-             ORDER BY data_hora DESC, id_medida DESC LIMIT ' . max(1, $limit) . ' OFFSET ' . max(0, $offset)
-        );
-        $stmt->execute([$sensorId, $this->corporationId]);
+        $sql = 'SELECT id_medida, id_sensor, id_maquina, valor, data_hora, origem FROM dados
+                WHERE id_sensor = ? AND id_corporacao = ? AND anulada_em IS NULL';
+        $params = [$sensorId, $this->corporationId];
+        if ($machineId !== null) { $sql .= ' AND id_maquina = ?'; $params[] = $machineId; }
+        if ($since !== null) { $sql .= ' AND data_hora >= ?'; $params[] = $since; }
+        $stmt = $this->pdo->prepare($sql . ' ORDER BY data_hora DESC, id_medida DESC LIMIT ' . max(1, $limit) . ' OFFSET ' . max(0, $offset));
+        $stmt->execute($params);
 
         return $stmt->fetchAll();
     }

@@ -1,5 +1,5 @@
 /* Monitoramento individual: histórico autenticado, limites atuais, seleção e atualização. */
-import { fetchJson } from "../api.js";
+import { fetchJson, apiFetch } from "../api.js";
 import { state } from "../state.js";
 import { h } from "../utils/dom.js";
 import { openModal } from "../ui/modal.js";
@@ -62,13 +62,11 @@ export function openMachineMonitor(id) {
       const sensor = sensors.find(s => String(s.id) === sensorSelect.value);
       if (!sensor) { graph.textContent = "Nenhum sensor associado."; summary.textContent = ""; feedback.textContent = ""; lastHtml = ""; return; }
       const selected = sensorSelect.value, hours = period.value;
-      const rows = await fetchJson("api.php?entity=readings&sensorId=" + encodeURIComponent(selected) + "&limit=300");
+      const rows = await apiFetch("api.php?entity=readings&sensorId=" + encodeURIComponent(selected) + "&machineId=" + encodeURIComponent(id) + "&hours=" + encodeURIComponent(hours) + "&limit=300", { headers: { "X-SenseGuard-Poll": "1" } });
       if (!alive() || seq !== version || selected !== sensorSelect.value || hours !== period.value) return;
-      // Datas do banco usam a zona configurada pelo aplicativo; janela local no navegador.
-      const cutoff = Date.now() - Number(hours) * 3600000;
-      const filtered = rows.filter(r => String(r.machineId) === String(id) && Date.parse(String(r.at).replace(" ", "T")) >= cutoff);
+      const filtered = rows;
       const latest = sensor.lastReadingAt || "Sem coleta";
-      summary.textContent = "Última leitura: " + sensor.currentValue + " " + (sensor.unit || "") + " · " + latest + " · Limites atuais: " + sensor.minThreshold + " a " + sensor.maxThreshold;
+      summary.textContent = "Última leitura: " + (sensor.lastReadingAt ? sensor.currentValue + " " + (sensor.unit || "") + " · " + latest : "Sem coleta") + " · Limites atuais: " + sensor.minThreshold + " a " + sensor.maxThreshold;
       const html = chartHtml(filtered, sensor);
       if (html !== lastHtml) {
         const wasOpen = graph.querySelector("details")?.open;

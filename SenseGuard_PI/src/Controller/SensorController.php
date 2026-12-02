@@ -37,6 +37,24 @@ final class SensorController extends ResourceController
         return array_map(fn (array $row): array => $this->present($row), $this->sensors->all($limit, $offset));
     }
 
+    public function monitoring(): array
+    {
+        return array_map(function (array $row): array {
+            $out = $this->present($row);
+            $out['storedValue'] = $out['currentValue'];
+            if ($row['history_at'] !== null && ($row['ultima_leitura'] === null || $row['history_at'] > $row['ultima_leitura'])) {
+                $row['valor_atual'] = $row['history_value'];
+                $row['ultima_leitura'] = $row['history_at'];
+                $row['status'] = SensorStatusRules::fromValue((float) $row['valor_atual'], (float) $row['min_limite'], (float) $row['max_limite'])->value;
+                $projected = $this->present($row);
+                $projected['storedStatus'] = $out['storedStatus'];
+                $projected['storedValue'] = $out['storedValue'];
+                return $projected;
+            }
+            return $out;
+        }, $this->sensors->operationalRows());
+    }
+
     public function show(Request $request, int $id): Response
     {
         return Response::json($this->present($this->sensors->findOrFail($id)));

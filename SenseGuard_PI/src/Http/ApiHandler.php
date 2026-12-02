@@ -99,7 +99,7 @@ final class ApiHandler
         // Snapshot operacional sem dados pessoais, usado pela atualização periódica.
         $router->add('monitoring', 'GET', static fn (Request $r): Response => Response::json([
             'machines' => $make(MachineController::class)->listAll(),
-            'sensors' => $make(SensorController::class)->listAll(),
+            'sensors' => $make(SensorController::class)->monitoring(),
             'orders' => $make(OrderController::class)->listAll(),
         ]));
 
@@ -107,7 +107,7 @@ final class ApiHandler
         $router->add('all', 'GET', static fn (Request $r): Response => Response::json([
             'users' => $make(UserController::class)->listAll(),
             'machines' => $make(MachineController::class)->listAll(),
-            'sensors' => $make(SensorController::class)->listAll(),
+            'sensors' => $make(SensorController::class)->monitoring(),
             'orders' => $make(OrderController::class)->listAll(),
             'corporations' => $make(CorporationController::class)->listAll(),
             'meta' => EnumCatalog::all(),
