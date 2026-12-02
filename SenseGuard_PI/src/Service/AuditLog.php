@@ -14,7 +14,7 @@ use Throwable;
 final class AuditLog
 {
     /** Colunas que nunca vão para o log. */
-    private const IGNORED = ['senha'];
+    private const IGNORED = ['senha', 'email', 'telefone', 'mfa_telefone', 'codigo_hash', 'email_verificado_em', 'mfa_verificado_em', 'versao_sessao'];
 
     public function __construct(
         private PDO $pdo,

@@ -1,5 +1,6 @@
 /* Tela de login: animações de entrada, mostrar/ocultar senha e envio do formulário. */
 import { enter, countUp, floatLoop, shake, EASE } from "./ui/motion.js";
+import { showLoginSecurity } from "./login-security.js";
 
 /* ── Animações de entrada (sequência com sobreposição, como antes) ── */
 let cursor = 0;
@@ -131,6 +132,7 @@ function safeRedirect(target) {
 
 const params = new URLSearchParams(window.location.search);
 if (params.get("expired") === "1") showError("Sua sessão expirou. Entre novamente.");
+if (params.get("reset") === "1") { const notice = document.createElement("p"); notice.setAttribute("role", "status"); notice.textContent = "Senha alterada com sucesso. Entre novamente."; loginForm?.before(notice); }
 
 loginForm?.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -144,7 +146,7 @@ loginForm?.addEventListener("submit", async (event) => {
 
   const email = emailInput.value.trim();
   const password = passwordInput.value;
-  if (!email || !password) {
+  if (!emailInput.validity.valid || !email || !password) {
     showError("Informe o e-mail e a senha.");
     return;
   }
@@ -154,12 +156,17 @@ loginForm?.addEventListener("submit", async (event) => {
     const response = await fetch("login.php", {
       method: "POST",
       credentials: "same-origin",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]')?.content || "" },
       body: JSON.stringify({ email, password }),
     });
 
     const data = await response.json().catch(() => null);
 
+    if (response.ok && data?.requires2fa === true) {
+      passwordInput.value = "";
+      showLoginSecurity("mfa");
+      return;
+    }
     if (response.ok && data?.success === true) {
       window.location.href = safeRedirect(data.redirect);
       return;
@@ -175,3 +182,6 @@ loginForm?.addEventListener("submit", async (event) => {
     setLoading(false);
   }
 });
+
+
+document.querySelector(".forgot-password-button")?.addEventListener("click", () => showLoginSecurity("reset"));

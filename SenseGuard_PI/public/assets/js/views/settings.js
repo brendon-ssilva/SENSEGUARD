@@ -3,6 +3,7 @@ import { state } from "../state.js";
 import { h } from "../utils/dom.js";
 import { apiFetch } from "../api.js";
 import { renderCurrentUser } from "../session.js";
+import { bindAccountSecurity } from "./account-security.js";
 
 const THEME_KEY = "senseguard.theme";
 const EMAIL_NOTIFICATIONS_KEY = "senseguard.emailNotifications";
@@ -136,7 +137,7 @@ function buildHtml(user) {
             <div class="settings-security-info"><span class="settings-label">Senha</span><strong class="settings-password-mask" aria-label="Senha cadastrada">••••••••••••</strong></div>
             <button type="button" class="settings-button secondary" data-security-action="password">Alterar senha</button>
           </div>
-          <p class="settings-helper settings-security-helper">Alterações de credenciais exigem confirmação de segurança em duas etapas.</p>
+          <div id="account-security" class="settings-form"><p role="status">Consultando segurança da conta...</p></div>
         </section>
 
         <section class="settings-card" aria-labelledby="settings-appearance-heading">
@@ -219,9 +220,7 @@ function bindEvents() {
     showNotice("Preferência de notificações atualizada.");
   });
 
-  document.querySelectorAll("[data-security-action]").forEach((button) => {
-    button.addEventListener("click", () => securityModal(button.dataset.securityAction));
-  });
+  bindAccountSecurity();
 }
 
 export function renderSettings() {

@@ -20,6 +20,7 @@ final class AuthController
     public function login(Request $request): Response
     {
         $this->requirePost($request);
+        $this->app->csrf()->assertValid($request);
         $input = $request->json(16384);
 
         $email = $input['email'] ?? null;
@@ -42,7 +43,24 @@ final class AuthController
         }
 
         $user = $this->app->authenticator()->login($email, $password, $request->ip());
+        if ($user === null) {
+            return Response::json(['success' => false, 'requires2fa' => true], 202);
+        }
+        return $this->loggedIn($user, $request);
+    }
 
+    public function secondFactor(Request $request, bool $resend = false): Response
+    {
+        $this->requirePost($request);
+        $this->app->csrf()->assertValid($request);
+        $input = $request->json(4096, true);
+        $user = $this->app->authenticator()->confirmMfa($input['code'] ?? null, $request->ip(), $resend);
+        if ($user === null) return Response::json(['requires2fa' => true]);
+        return $this->loggedIn($user, $request);
+    }
+
+    private function loggedIn(\SenseGuard\Auth\CurrentUser $user, Request $request): Response
+    {
         (new AuditLog($this->app->pdo(), $user->corporationId, $user->id, $user->name, $request->ip()))
             ->record('auth', $user->id, 'login');
 

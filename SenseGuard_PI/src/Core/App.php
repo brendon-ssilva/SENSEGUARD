@@ -61,7 +61,7 @@ final class App
         } catch (PDOException $e) {
             $response = self::fromDatabaseError($e);
         } catch (Throwable $e) {
-            error_log('SenseGuard erro: ' . $e::class . ': ' . $e->getMessage() . ' em ' . $e->getFile() . ':' . $e->getLine());
+            error_log('SenseGuard erro: ' . $e::class . ' em ' . $e->getFile() . ':' . $e->getLine());
             $response = Response::error(500, 'Ocorreu um erro interno ao processar a requisição.');
         }
 
@@ -71,7 +71,7 @@ final class App
 
     private static function fromDatabaseError(PDOException $e): Response
     {
-        error_log('SenseGuard PDO: ' . $e->getMessage());
+        error_log('SenseGuard PDO: código ' . (string) $e->getCode());
 
         $driverCode = isset($e->errorInfo[1]) ? (int) $e->errorInfo[1] : 0;
 

@@ -44,7 +44,17 @@ final class UserController extends ResourceController
         $row = $this->users->findOrFail($id);
         $this->ctx->audit->record('users', $id, 'criar', AuditLog::snapshot($row));
 
-        return Response::json($this->present($row), 201);
+        $sent = false;
+        try {
+            $security = new \SenseGuard\Auth\AccountSecurity($this->ctx->pdo, $this->ctx->config->get('app.env') === 'development');
+            $account = $security->account($id);
+            $security->issue($account, 'settings-verify-email-target', 'email', (string) $row['email'], $request->ip());
+            $sent = true;
+        } catch (\Throwable) {
+            // O cadastro permanece disponível; o próprio usuário pode solicitar confirmação nas configurações.
+            error_log('SenseGuard: confirmação de e-mail do novo cadastro pendente.');
+        }
+        return Response::json($this->present($row) + ['verificationSent' => $sent], 201);
     }
 
     public function update(Request $request, int $id): Response
@@ -62,6 +72,10 @@ final class UserController extends ResourceController
         }
 
         $data = $this->prepare($input, $id, false);
+        if (strcasecmp((string) $data['email'], (string) $before['email']) !== 0 || isset($data['senha'])) {
+            throw new ApiException(422, 'E-mail e senha de contas existentes só podem ser alterados pelos fluxos de segurança da própria conta.');
+        }
+        unset($data['email'], $data['senha']);
         $this->users->update($id, $data);
 
         $after = $this->users->findOrFail($id);
@@ -129,6 +143,7 @@ final class UserController extends ResourceController
             + Fields::present($row, Specs::USER)
             + ['createdAt' => (string) $row['data_criacao']];
 
+        if ($this->ctx->user->isAdmin()) $out['emailVerified'] = ($row['email_verificado_em'] ?? null) !== null;
         if (!$this->ctx->user->isAdmin()) {
             unset($out['email'], $out['phone']);
         }

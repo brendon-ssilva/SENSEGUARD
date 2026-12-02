@@ -42,12 +42,12 @@ final class Authenticator
         }
 
         $stmt = $this->pdo->prepare(
-            'SELECT id_usuario, nome, email, role, status, id_corporacao FROM usuario WHERE id_usuario = ? LIMIT 1'
+            'SELECT id_usuario, nome, email, role, status, id_corporacao, versao_sessao FROM usuario WHERE id_usuario = ? LIMIT 1'
         );
         $stmt->execute([(int) $sessionId]);
         $row = $stmt->fetch();
 
-        if (!is_array($row) || ($row['status'] ?? '') !== 'ativo') {
+        if (!is_array($row) || ($row['status'] ?? '') !== 'ativo' || (int) ($row['versao_sessao'] ?? 0) !== (int) $this->session->get('security_version', 0) || ($this->isProduction && str_ends_with(strtolower((string) $row['email']), '@senseguard.local'))) {
             $this->session->destroy();
 
             return null;
@@ -67,12 +67,13 @@ final class Authenticator
         return $user;
     }
 
-    public function login(string $email, string $password, string $ip): CurrentUser
+    public function login(string $email, string $password, string $ip): ?CurrentUser
     {
+        $this->session->remove('pending_login');
         $this->throttle->assertAllowed($email, $ip);
 
         $stmt = $this->pdo->prepare(
-            'SELECT id_usuario, nome, email, senha, role, status, id_corporacao FROM usuario WHERE email = ? LIMIT 1'
+            'SELECT id_usuario, nome, email, senha, role, status, id_corporacao, mfa_telefone, versao_sessao FROM usuario WHERE email = ? LIMIT 1'
         );
         $stmt->execute([$email]);
         $row = $stmt->fetch();
@@ -96,7 +97,34 @@ final class Authenticator
             throw new ApiException(403, 'Contas de demonstração (@senseguard.local) estão desativadas em produção. Crie um administrador com bin/criar-admin.php.');
         }
 
+        if (password_needs_rehash((string) $row['senha'], PASSWORD_DEFAULT)) {
+            $update = $this->pdo->prepare('UPDATE usuario SET senha = ? WHERE id_usuario = ? AND senha = ? AND versao_sessao = ?');
+            $update->execute([password_hash($password, PASSWORD_DEFAULT), $user->id, $row['senha'], (int) $row['versao_sessao']]);
+        }
+
+        if (!empty($row['mfa_telefone'])) {
+            // A sessão ainda não é autenticada: somente estado temporário após a senha.
+            $this->session->remove('user_id');
+            $this->session->regenerate();
+            $service = new AccountSecurity($this->pdo, !$this->isProduction);
+            $challenge = $service->issue($row, 'login', 'sms', (string) $row['mfa_telefone'], $ip);
+            $this->session->set('pending_login', [
+                'id' => $user->id, 'version' => (int) $row['versao_sessao'],
+                'challenge' => $challenge, 'expires' => time() + AccountSecurity::TTL,
+            ]);
+            return null;
+        }
+
+        return $this->establish($row);
+    }
+
+    private function establish(array $row): CurrentUser
+    {
+        $user = CurrentUser::fromRow($row);
+        if ($user === null) throw new ApiException(403, 'Conta indisponível.');
+        $this->session->remove('pending_login');
         $this->session->regenerate();
+        $this->session->set('security_version', (int) $row['versao_sessao']);
         $now = time();
         $this->session->set('user_id', (string) $user->id);
         $this->session->set('user_name', $user->name);
@@ -106,14 +134,28 @@ final class Authenticator
         $this->session->set('authenticated_at', $now);
         $this->session->set('last_activity', $now);
         $this->csrf->rotate();
-        $this->throttle->clear($email);
-
-        if (password_needs_rehash((string) $row['senha'], PASSWORD_DEFAULT)) {
-            $update = $this->pdo->prepare('UPDATE usuario SET senha = ? WHERE id_usuario = ?');
-            $update->execute([password_hash($password, PASSWORD_DEFAULT), $user->id]);
-        }
-
+        $this->throttle->clear($user->email);
         return $user;
+    }
+
+    public function confirmMfa(mixed $code, string $ip, bool $resend = false): ?CurrentUser
+    {
+        $pending = $this->session->get('pending_login');
+        if (!is_array($pending) || (int) $pending['expires'] <= time()) {
+            throw new ApiException(422, 'Confirmação expirada. Entre novamente.');
+        }
+        $service = new AccountSecurity($this->pdo, !$this->isProduction);
+        $row = $service->account((int) $pending['id']);
+        if (empty($row['mfa_telefone']) || (int) $row['versao_sessao'] !== (int) $pending['version']) {
+            throw new ApiException(422, 'Confirmação expirada. Entre novamente.');
+        }
+        if ($resend) {
+            $pending['challenge'] = $service->issue($row, 'login', 'sms', (string) $row['mfa_telefone'], $ip);
+            $this->session->set('pending_login', $pending);
+            return null;
+        }
+        $service->consume($row, (string) $pending['challenge'], 'login', $code, $ip, true);
+        return $this->establish($row);
     }
 
     public function logout(): void

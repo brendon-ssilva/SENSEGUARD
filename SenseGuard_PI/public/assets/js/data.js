@@ -55,7 +55,7 @@ export function startMonitoring() {
   function busy() {
     return state.modalContext !== null || state.deleteId !== null ||
       document.getElementById("modal_overlay")?.classList.contains("show") ||
-      document.activeElement?.matches("input, textarea, select, button, [contenteditable=true]");
+      document.activeElement?.matches("input, textarea, select, [contenteditable=true]");
   }
   async function tick() {
     try {

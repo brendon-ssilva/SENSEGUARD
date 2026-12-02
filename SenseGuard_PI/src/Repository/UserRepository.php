@@ -18,7 +18,7 @@ final class UserRepository extends TenantRepository
 
     protected function columns(): string
     {
-        return 'id_usuario, nome, email, telefone, role, status, data_criacao, id_corporacao';
+        return 'id_usuario, nome, email, telefone, role, status, data_criacao, id_corporacao, email_verificado_em';
     }
 
     /** O e-mail é único em todo o sistema (login), por isso a checagem não filtra por organização. */

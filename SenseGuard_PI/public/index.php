@@ -13,6 +13,7 @@ ini_set('display_errors', '0');
 ini_set('log_errors', '1');
 
 $showDemoAccess = false;
+$loginCsrf = '';
 
 try {
     $app = App::boot();
@@ -24,6 +25,7 @@ try {
         header('Location: dashboard.php');
         exit;
     }
+    $loginCsrf = $app->csrf()->token();
 } catch (Throwable $e) {
     // A página de login continua disponível; o erro real aparece no log do PHP.
     error_log('SenseGuard index: ' . $e::class . ': ' . $e->getMessage());
@@ -33,6 +35,7 @@ try {
 <!doctype html>
 <html lang="pt-BR">
   <head>
+    <meta name="csrf-token" content="<?= View::e($loginCsrf) ?>" />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta

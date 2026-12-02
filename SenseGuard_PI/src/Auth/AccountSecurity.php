@@ -1,0 +1,206 @@
+<?php
+
+declare(strict_types=1);
+
+namespace SenseGuard\Auth;
+
+use PDO;
+use SenseGuard\Http\ApiException;
+use SenseGuard\Service\SecurityDelivery;
+use Throwable;
+
+/** Desafios de uso único e limites persistentes; nunca armazena OTP em texto claro. */
+final class AccountSecurity
+{
+    public const TTL = 600;
+
+    public function __construct(private PDO $pdo, private bool $development)
+    {
+    }
+
+    public static function email(mixed $value): string
+    {
+        if (!is_string($value) || strlen(trim($value)) > 100 || !filter_var(trim($value), FILTER_VALIDATE_EMAIL)) {
+            throw new ApiException(422, 'Informe um e-mail válido (até 100 caracteres).', 'email');
+        }
+        return trim($value);
+    }
+
+    public static function phone(mixed $value): string
+    {
+        if (!is_string($value) || strlen($value) > 32 || !preg_match('/^\+[0-9 ()-]+$/D', trim($value))) {
+            throw new ApiException(422, 'Informe o celular com código internacional, por exemplo +5511999999999.', 'phone');
+        }
+        $normalized = preg_replace('/[ ()-]/', '', trim($value));
+        if (!is_string($normalized) || !preg_match('/^\+[1-9][0-9]{7,14}$/D', $normalized)) {
+            throw new ApiException(422, 'Número de telefone inválido.', 'phone');
+        }
+        return $normalized;
+    }
+
+    public static function password(mixed $value): string
+    {
+        if (!is_string($value) || strlen($value) < 12 || strlen($value) > 72 || str_contains($value, "\0")) {
+            throw new ApiException(422, 'Use uma senha de 12 a 72 bytes, sem caractere nulo.', 'password');
+        }
+        return $value;
+    }
+
+    private function digest(string $value): string
+    {
+        $key = getenv('SENSEGUARD_SECURITY_KEY');
+        if (!is_string($key) || strlen($key) < 32) {
+            throw new ApiException(503, 'Serviço de segurança indisponível.');
+        }
+        return hash_hmac('sha256', $value, $key);
+    }
+
+    public function rate(string $kind, string $value, int $limit): void
+    {
+        $key = $this->digest('rate:' . $kind . ':' . $value);
+        $bucket = intdiv(time(), 900);
+        $stmt = $this->pdo->prepare('INSERT INTO seguranca_limite (chave, janela, contador) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE contador = contador + 1');
+        $stmt->execute([$key, $bucket]);
+        $stmt = $this->pdo->prepare('SELECT contador FROM seguranca_limite WHERE chave = ? AND janela = ?');
+        $stmt->execute([$key, $bucket]);
+        if ((int) $stmt->fetchColumn() > $limit) {
+            throw new ApiException(429, 'Muitas solicitações. Tente novamente mais tarde.', null, ['Retry-After' => '900']);
+        }
+    }
+
+    public function account(int $id, bool $lock = false): array
+    {
+        $stmt = $this->pdo->prepare('SELECT id_usuario, id_corporacao, nome, email, senha, role, status, email_verificado_em, mfa_telefone, versao_sessao FROM usuario WHERE id_usuario = ?' . ($lock ? ' FOR UPDATE' : ''));
+        $stmt->execute([$id]);
+        $row = $stmt->fetch();
+        if (!is_array($row) || $row['status'] !== 'ativo' ||
+            (!$this->development && str_ends_with(strtolower((string) $row['email']), '@senseguard.local'))) {
+            throw new ApiException(422, 'Confirmação indisponível ou expirada.');
+        }
+        return $row;
+    }
+
+    public function byEmail(string $email): ?array
+    {
+        $stmt = $this->pdo->prepare('SELECT id_usuario FROM usuario WHERE email = ? AND status = ?');
+        $stmt->execute([$email, 'ativo']);
+        $id = $stmt->fetchColumn();
+        return $id === false ? null : $this->account((int) $id);
+    }
+
+    public function issue(array $row, string $purpose, string $channel, string $target, string $ip): string
+    {
+        $uid = (int) $row['id_usuario'];
+        $this->rate('send-ip', $ip, 30);
+        $this->rate('send-user', (string) $uid, 8);
+        $this->rate('send-target', strtolower($target), 8);
+        $now = time();
+        $id = bin2hex(random_bytes(16));
+        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $hash = $this->digest('otp:' . $id . ':' . $code);
+        $this->pdo->beginTransaction();
+        try {
+            $current = $this->account($uid, true);
+            if ((int) $current['versao_sessao'] !== (int) $row['versao_sessao']) {
+                throw new ApiException(422, 'Confirmação expirada. Reinicie o processo.');
+            }
+            $stmt = $this->pdo->prepare('SELECT id, destino, criado_em, versao_sessao, tentativas FROM seguranca_desafio WHERE id_usuario = ? AND finalidade = ? AND usado_em IS NULL AND expira_em > ? ORDER BY criado_em DESC LIMIT 1 FOR UPDATE');
+            $stmt->execute([$uid, $purpose, $now]);
+            $previous = $stmt->fetch();
+            if (is_array($previous) && (int) $previous['criado_em'] > $now - 60) {
+                if ($previous['destino'] !== $target || (int) $previous['versao_sessao'] !== (int) $row['versao_sessao'] || (int) $previous['tentativas'] >= 5) {
+                    throw new ApiException(429, 'Aguarde um minuto antes de solicitar outro código.');
+                }
+                $this->pdo->commit();
+                return (string) $previous['id'];
+            }
+            $stmt = $this->pdo->prepare('UPDATE seguranca_desafio SET usado_em = ? WHERE id_usuario = ? AND finalidade = ? AND usado_em IS NULL');
+            $stmt->execute([$now, $uid, $purpose]);
+            $stmt = $this->pdo->prepare('INSERT INTO seguranca_desafio (id, id_usuario, finalidade, destino, versao_sessao, codigo_hash, criado_em, expira_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+            $stmt->execute([$id, $uid, $purpose, $target, (int) $row['versao_sessao'], $hash, $now, $now + self::TTL]);
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            throw $e;
+        }
+        try {
+            (new SecurityDelivery($this->development))->send($channel, $target, 'SenseGuard: código de segurança ' . $code . '. Válido por 10 minutos. Não compartilhe este código.');
+        } catch (Throwable $e) {
+            $stmt = $this->pdo->prepare('UPDATE seguranca_desafio SET usado_em = ? WHERE id = ?');
+            $stmt->execute([time(), $id]);
+            throw $e;
+        }
+        if (random_int(1, 20) === 1) {
+            $stmt = $this->pdo->prepare('DELETE FROM seguranca_desafio WHERE expira_em < ?');
+            $stmt->execute([$now - 86400]);
+            $stmt = $this->pdo->prepare('DELETE FROM seguranca_limite WHERE janela < ?');
+            $stmt->execute([intdiv($now, 900) - 96]);
+        }
+        return $id;
+    }
+
+    public function consume(array $row, string $id, string $purpose, mixed $code, string $ip, bool $allowBackup = false): void
+    {
+        $uid = (int) $row['id_usuario'];
+        $this->rate('verify-user', (string) $uid, 15);
+        $this->rate('verify-ip', $ip, 50);
+        $invalid = new ApiException(422, 'Código inválido, expirado ou já utilizado.');
+        if (!is_string($code)) throw $invalid;
+        $code = trim($code);
+        if ($allowBackup && preg_match('/^[a-fA-F0-9]{32}$/D', $code)) {
+            $stmt = $this->pdo->prepare('DELETE FROM seguranca_recuperacao WHERE id_usuario = ? AND codigo_hash = ?');
+            $stmt->execute([$uid, $this->digest('backup:' . $uid . ':' . strtolower($code))]);
+            if ($stmt->rowCount() !== 1) throw $invalid;
+            return;
+        }
+        if (!preg_match('/^[0-9]{6}$/D', $code)) throw $invalid;
+        $now = time();
+        $ok = false;
+        $this->pdo->beginTransaction();
+        try {
+            $current = $this->account($uid, true);
+            $stmt = $this->pdo->prepare('SELECT codigo_hash, expira_em, usado_em, tentativas, versao_sessao FROM seguranca_desafio WHERE id = ? AND id_usuario = ? AND finalidade = ? FOR UPDATE');
+            $stmt->execute([$id, $uid, $purpose]);
+            $challenge = $stmt->fetch();
+            if (is_array($challenge) && $challenge['usado_em'] === null && (int) $challenge['expira_em'] > $now &&
+                (int) $challenge['tentativas'] < 5 && (int) $challenge['versao_sessao'] === (int) $row['versao_sessao'] &&
+                (int) $current['versao_sessao'] === (int) $row['versao_sessao']) {
+                $ok = hash_equals((string) $challenge['codigo_hash'], $this->digest('otp:' . $id . ':' . $code));
+                $stmt = $this->pdo->prepare('UPDATE seguranca_desafio SET tentativas = tentativas + 1, usado_em = ? WHERE id = ?');
+                $stmt->execute([$ok ? $now : null, $id]);
+            }
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            throw $e;
+        }
+        if (!$ok) throw $invalid;
+    }
+
+    /** Gera dentro da transação que ativa ou atualiza o segundo fator. */
+    public function replaceBackupCodes(int $uid, bool $enabled): array
+    {
+        $stmt = $this->pdo->prepare('DELETE FROM seguranca_recuperacao WHERE id_usuario = ?');
+        $stmt->execute([$uid]);
+        if (!$enabled) return [];
+        $codes = [];
+        $stmt = $this->pdo->prepare('INSERT INTO seguranca_recuperacao (id_usuario, codigo_hash) VALUES (?, ?)');
+        for ($i = 0; $i < 10; $i++) {
+            $code = bin2hex(random_bytes(16));
+            $stmt->execute([$uid, $this->digest('backup:' . $uid . ':' . $code)]);
+            $codes[] = $code;
+        }
+        return $codes;
+    }
+
+    public function notifyPassword(array $row): void
+    {
+        if ($row['email_verificado_em'] === null) return;
+        try {
+            (new SecurityDelivery($this->development))->send('email', (string) $row['email'],
+                'A senha da sua conta SenseGuard foi alterada. Se não reconhece esta operação, contate o responsável pela organização.');
+        } catch (Throwable) {
+            error_log('SenseGuard: falha no envio de aviso de alteração de senha.');
+        }
+    }
+}
