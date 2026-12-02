@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from datetime import date, timedelta
 from secrets import token_hex
+from app.text_catalog import asset_labels, MODEL_MANUFACTURERS, SENSOR_LABELS
 from app.generator import open_connection, check_target, check_structure, CommitUncertain
 
 # Exemplos sintéticos, não limites técnicos de equipamentos reais.
@@ -56,12 +57,20 @@ def make_asset_plan(company, existing, machine_count, machine_type, counts, toda
     if existing is not None and not sum(counts.values()): raise ValueError('Selecione ao menos um sensor.')
     today = today or date.today()
     batch = token_hex(8)
-    machines = tuple(Machine(f'SG Teste {machine_type} {batch}-{i+1}',f'SG-{batch}-{i+1:02d}',f'SIM-{machine_type}',f'Galpão Teste {i+1}',today-timedelta(days=365),today-timedelta(days=30),today+timedelta(days=60)) for i in targets) if existing is None else ()
+    # Identificadores curtos nos nomes; a série mantém a unicidade original.
+    base = 1000 + int(batch[:8],16) % 8980
+    machines = []
+    if existing is None:
+        for i in targets:
+            name, model, location = asset_labels(machine_type, base+i)
+            machines.append(Machine(name,f'SG-{batch}-{i+1:02d}',model,location,today-timedelta(days=365),today-timedelta(days=30),today+timedelta(days=60)))
+    machines = tuple(machines)
+    sensor_base = 10000 + int(batch[8:],16) % 89880
     sensors=[]
     for target in targets:
         for kind, count in counts.items():
             for _ in range(count):
-                sensors.append(Sensor(f'{PROFILES[kind][0]}-SG-{batch}-{len(sensors)+1:03d}',kind,target))
+                sensors.append(Sensor(f'{SENSOR_LABELS[kind]} {PROFILES[kind][0]}-{sensor_base+len(sensors):05d}',kind,target))
     return AssetPlan(company,existing,machines,tuple(sensors))
 
 
@@ -105,7 +114,7 @@ def apply_assets(config, plan, connect=None):
             if cur.fetchone() is None: raise ValueError('Máquina não pertence à organização ou foi removida.')
         machine_ids=[]; sensor_ids=[]
         for m in plan.machines:
-            cur.execute('INSERT INTO maquina (nome,num_serial,modelo,fabricante,localizacao,departamento,status,data_instalacao,ultima_manutencao,proxima_manutencao,id_corporacao) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',(m.name,m.serial,m.model,'Fabricante fictício',m.location,'Manutenção','operando',m.installed,m.maintenance,m.next_maintenance,plan.company))
+            cur.execute('INSERT INTO maquina (nome,num_serial,modelo,fabricante,localizacao,departamento,status,data_instalacao,ultima_manutencao,proxima_manutencao,id_corporacao) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',(m.name,m.serial,m.model,MODEL_MANUFACTURERS.get(m.model,'Fabricante fictício'),m.location,'Manutenção','operando',m.installed,m.maintenance,m.next_maintenance,plan.company))
             machine_ids.append(cur.lastrowid)
         for s in plan.sensors:
             _,unit,lo,hi=PROFILES[s.kind]

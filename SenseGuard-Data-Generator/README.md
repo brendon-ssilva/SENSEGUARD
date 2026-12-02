@@ -4,6 +4,10 @@ Aplicativo independente do PHP. Diagnóstico da etapa 1 preservado; agora gera o
 
 Referência: `SenseGuard_PI/database/schema.sql`, branch `chore/avaliacao-reestruturacao`, blob `6fa411afe2e9f7d7948427cacbe0f4d05c060c81`; migrations 003 e 006 e `UserController.php`/`Specs.php` da cópia integrada. Perfis: `admin`, `supervisor`, `tecnico`; status `ativo`. Não usa CPF nem tabela `permissao`.
 
+## Nomenclaturas dos dados gerados
+
+Consulte [NOMENCLATURAS.md](NOMENCLATURAS.md) para exemplos e limites dos novos textos.
+
 ## Abrir por duplo clique (Windows)
 
 Com Python 3.12/3.13 e Tkinter instalados, abra `ABRIR_GERADOR.bat`. Ele cria `.venv` se necessário, instala dependências na primeira execução ou quando requirements.txt mudar, e abre main.py. O primeiro preparo pode exigir internet. Informe manualmente o banco de teste apresentado pelo instalador do SenseGuard; a ferramenta não grava credenciais nem inicia o banco.
@@ -74,7 +78,7 @@ Teste: `python -m unittest discover -s tests -v` (59 testes). A homologação re
 
 Atualize os arquivos sobre a instalação anterior, preservando `.venv`. Após validar a conexão, abra **Gerar ordens de serviço**. Selecione a organização, uma máquina ou todas as listadas, um criador ativo admin/supervisor e um responsável ativo da mesma organização. Selecione 1 a 20 OS por máquina, no máximo 100 por lote. Os tipos, prioridades e status seguem os enums do PHP. A opção `variado` alterna os valores de forma determinística, não estabelece uma distribuição estatística realista. A prévia não grava dados e é invalidada por alterações nos campos.
 
-Exemplo: organização 3, máquinas 6 e 7 (todas), criador ID 2, responsável ID 4, 4 OS por máquina, todos os demais campos `variado`: 8 novas OS, duas por status; 3 preventivas, 3 preditivas e 2 corretivas. Cada OS terá 2, 4, 6 ou 8 horas estimadas. Faça backup antes de confirmar. Datas são calculadas no momento da gravação com o relógio do banco; OS concluídas têm data de abertura e encerramento iguais (simulação de cadastro já concluído), demais não têm encerramento, inclusive canceladas, conforme o PHP. O código `OS-AAAA-00000` é formado após o INSERT pelo ID real e ano do servidor. Os títulos e descrições incluem um identificador de lote fictício. Não altera máquinas, usuários ou leituras. As OS novas podem ser consultadas em `vw_sg_ordens_detalhadas`.
+Exemplo: organização 3, máquinas 6 e 7 (todas), criador ID 2, responsável ID 4, 4 OS por máquina, todos os demais campos `variado`: 8 novas OS, duas por status; 3 preventivas, 3 preditivas e 2 corretivas. Cada OS terá 2, 4, 6 ou 8 horas estimadas. Faça backup antes de confirmar. Datas são calculadas no momento da gravação com o relógio do banco; OS concluídas têm data de abertura e encerramento iguais (simulação de cadastro já concluído), demais não têm encerramento, inclusive canceladas, conforme o PHP. O código `OS-AAAA-00000` é formado após o INSERT pelo ID real e ano do servidor. Os títulos e descrições representam atividades de manutenção sintéticas; títulos repetidos no lote recebem uma referência curta ao equipamento. Não altera máquinas, usuários ou leituras. As OS novas podem ser consultadas em `vw_sg_ordens_detalhadas`.
 
 Gravação parametrizada e atômica: valida banco, schema, organização e vínculos; bloqueia as linhas de máquinas e usuários e revalida status/perfil antes de inserir. O usuário do banco necessita permissão de INSERT e UPDATE em `ordem_servico` além de SELECT e privilégios necessários para os bloqueios. Não repita automaticamente após COMMIT incerto. A escrita direta não passa pela auditoria HTTP nem altera o schema. A interface apenas exibe o resultado da operação; exportação persistente e compilação Windows ficam para etapas posteriores.
 

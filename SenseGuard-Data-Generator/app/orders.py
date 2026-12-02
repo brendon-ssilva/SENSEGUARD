@@ -1,7 +1,7 @@
 """Ordens sintéticas, com prévia imutável e gravação atômica."""
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from secrets import token_hex
+from app.text_catalog import order_catalogs, unique_order_title
 from app.assets import valid_id
 from app.generator import open_connection, check_target, check_structure, CommitUncertain
 
@@ -9,7 +9,6 @@ TYPES=('preventiva','preditiva','corretiva')
 PRIORITIES=('baixa','media','alta','critica')
 STATUSES=('aberta','em_andamento','concluida','cancelada')
 MIXED='variado'
-TASKS={'preventiva':'Inspeção periódica e lubrificação', 'preditiva':'Análise de vibração e tendência', 'corretiva':'Diagnóstico e reparo simulado'}
 
 @dataclass(frozen=True)
 class Order:
@@ -36,11 +35,14 @@ def make_order_plan(company, machines, creator, responsible, per_machine, kind=M
     if not machines or not all(valid_id(x) for x in machines) or len(set(machines))!=len(machines): raise ValueError('Selecione máquinas distintas e válidas.')
     if type(per_machine) is not int or not 1<=per_machine<=20 or len(machines)*per_machine>100: raise ValueError('Limite: 1 a 20 OS por máquina e 100 por lote.')
     if kind not in (*TYPES,MIXED) or priority not in (*PRIORITIES,MIXED) or status not in (*STATUSES,MIXED): raise ValueError('Tipo, prioridade ou status inválido.')
-    batch=token_hex(8); orders=[]
+    catalogs=order_catalogs(); counts=dict.fromkeys(TYPES,0); used=set(); orders=[]
     for machine in machines:
         for _ in range(per_machine):
             i=len(orders); t=TYPES[i%3] if kind==MIXED else kind; p=PRIORITIES[i%4] if priority==MIXED else priority; s=STATUSES[i%4] if status==MIXED else status
-            orders.append(Order(machine,f'SG Teste {t} {batch}-{i+1:03d}',f'DADOS FICTÍCIOS — {TASKS[t]}. Lote {batch}.',t,p,s,(2,4,6,8)[i%4],0 if s=='concluida' else 1+i%7))
+            title, description = catalogs[t][counts[t] % len(catalogs[t])]
+            counts[t] += 1
+            title = unique_order_title(title,machine,used)
+            orders.append(Order(machine,title,description,t,p,s,(2,4,6,8)[i%4],0 if s=='concluida' else 1+i%7))
     plan=OrderPlan(company,creator,responsible,tuple(orders)); validate_plan(plan); return plan
 
 

@@ -1,6 +1,7 @@
 """Cadastros fictícios; somente INSERT, em uma transação InnoDB."""
 from dataclasses import dataclass
 from secrets import token_hex, randbelow
+from app.text_catalog import company_names, person_names, slug
 from app.database import ALLOWED_DATABASES, inspect_metadata, connect_test_database
 
 ROLES = ('admin', 'supervisor', 'tecnico')
@@ -52,18 +53,20 @@ def make_plan(existing, company_count, counts):
     companies = []
     used = set()
     if existing is None:
-        for i in targets:
+        for i, name in zip(targets, company_names(len(targets))):
             cnpj = fake_cnpj()
             while cnpj in used:
                 cnpj = fake_cnpj()
             used.add(cnpj)
-            companies.append(Company(f'SG Teste {batch} - {i+1}',cnpj,f'empresa-{batch}-{i+1}@example.test'))
+            companies.append(Company(name,cnpj,f'contato.{slug(name)}.{batch}-{i+1}@example.test'))
     users = []
+    names = iter(person_names(len(targets)*sum(counts.values())))
     for target in targets:
         for role in ROLES:
             for i in range(counts[role]):
                 n = len(users)+1
-                users.append(User(f'SG Teste {role} {batch}-{n}',f'{role}-{batch}-{n}@example.test',role,target))
+                name = next(names)
+                users.append(User(name,f'{slug(name)}.{batch}-{n}@example.test',role,target))
     return Plan(existing,tuple(companies),tuple(users))
 
 
