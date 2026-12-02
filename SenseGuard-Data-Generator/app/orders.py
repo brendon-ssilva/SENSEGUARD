@@ -1,7 +1,7 @@
 """Ordens sintéticas, com prévia imutável e gravação atômica."""
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from app.text_catalog import order_catalogs, unique_order_title
+from app.text_catalog import order_catalogs, equipment_catalog, unique_order_title
 from app.assets import valid_id
 from app.generator import open_connection, check_target, check_structure, CommitUncertain
 
@@ -29,7 +29,7 @@ class OrderPlan:
     orders: tuple[Order,...]
 
 
-def make_order_plan(company, machines, creator, responsible, per_machine, kind=MIXED, priority=MIXED, status=MIXED):
+def make_order_plan(company, machines, creator, responsible, per_machine, kind=MIXED, priority=MIXED, status=MIXED, *, machine_names=None):
     if not all(valid_id(x) for x in (company,creator,responsible)): raise ValueError('Organização, criador e responsável são obrigatórios.')
     machines=tuple(machines)
     if not machines or not all(valid_id(x) for x in machines) or len(set(machines))!=len(machines): raise ValueError('Selecione máquinas distintas e válidas.')
@@ -37,10 +37,18 @@ def make_order_plan(company, machines, creator, responsible, per_machine, kind=M
     if kind not in (*TYPES,MIXED) or priority not in (*PRIORITIES,MIXED) or status not in (*STATUSES,MIXED): raise ValueError('Tipo, prioridade ou status inválido.')
     catalogs=order_catalogs(); counts=dict.fromkeys(TYPES,0); used=set(); orders=[]
     for machine in machines:
+        name = (machine_names or {}).get(machine, '')
+        local_catalogs = {t: equipment_catalog(name,t) for t in TYPES} if name else None
+        local_counts = dict.fromkeys(TYPES,0)
         for _ in range(per_machine):
             i=len(orders); t=TYPES[i%3] if kind==MIXED else kind; p=PRIORITIES[i%4] if priority==MIXED else priority; s=STATUSES[i%4] if status==MIXED else status
-            title, description = catalogs[t][counts[t] % len(catalogs[t])]
-            counts[t] += 1
+            if local_catalogs is not None:
+                choices = local_catalogs[t]
+                title, description = choices[local_counts[t] % len(choices)]
+                local_counts[t] += 1
+            else:
+                title, description = catalogs[t][counts[t] % len(catalogs[t])]
+                counts[t] += 1
             title = unique_order_title(title,machine,used)
             orders.append(Order(machine,title,description,t,p,s,(2,4,6,8)[i%4],0 if s=='concluida' else 1+i%7))
     plan=OrderPlan(company,creator,responsible,tuple(orders)); validate_plan(plan); return plan

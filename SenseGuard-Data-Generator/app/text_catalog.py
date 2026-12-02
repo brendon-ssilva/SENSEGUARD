@@ -143,3 +143,110 @@ def unique_order_title(title, machine, used):
             number += 1
     used.add(candidate)
     return candidate
+
+# Exemplos específicos por tipo de equipamento, quando seu nome permite identificá-lo.
+# O fallback geral permanece disponível para equipamentos cadastrados livremente.
+EQUIPMENT_TASKS = {
+    'Compressor': {
+        'preventiva': (
+            ('Inspeção do filtro de admissão', 'Verificar as condições do filtro de entrada de ar.'),
+            ('Revisão do separador de condensado', 'Conferir o estado e o funcionamento do sistema de drenagem.'),
+        ),
+        'preditiva': (
+            ('Análise da pressão de descarga', 'Comparar a pressão de descarga com o histórico de operação.'),
+            ('Monitoramento térmico do compressor', 'Avaliar a tendência da temperatura durante a compressão.'),
+        ),
+        'corretiva': (
+            ('Correção de vazamento de ar', 'Localizar a perda de ar comprimido e corrigir o ponto identificado.'),
+            ('Falha na partida do compressor', 'Diagnosticar a falha de partida e restabelecer o funcionamento.'),
+        ),
+    },
+    'Motor elétrico': {
+        'preventiva': (
+            ('Limpeza da ventilação do motor', 'Inspecionar a ventilação e remover obstruções conforme o plano.'),
+            ('Inspeção dos terminais do motor', 'Conferir as condições dos terminais e conexões elétricas.'),
+        ),
+        'preditiva': (
+            ('Análise de corrente do motor', 'Comparar a corrente entre as fases e o histórico de carga.'),
+            ('Monitoramento dos rolamentos', 'Avaliar tendências de vibração e temperatura dos rolamentos.'),
+        ),
+        'corretiva': (
+            ('Falha na partida do motor', 'Investigar a falha no acionamento e identificar a intervenção necessária.'),
+            ('Correção de aquecimento do motor', 'Diagnosticar o aquecimento e avaliar as condições de carga e ventilação.'),
+        ),
+    },
+    'Bomba centrífuga': {
+        'preventiva': (
+            ('Inspeção do selo mecânico', 'Conferir as condições de vedação e sinais de desgaste.'),
+            ('Inspeção do acoplamento da bomba', 'Verificar o estado do acoplamento e das proteções.'),
+        ),
+        'preditiva': (
+            ('Análise de pressão da bomba', 'Comparar as pressões de sucção e descarga com o histórico.'),
+            ('Monitoramento de vibração da bomba', 'Avaliar tendências de vibração no conjunto de bombeamento.'),
+        ),
+        'corretiva': (
+            ('Correção de vazamento na bomba', 'Identificar a origem do vazamento e avaliar o reparo necessário.'),
+            ('Investigação de baixa vazão', 'Diagnosticar a queda de vazão e corrigir a causa encontrada.'),
+        ),
+    },
+    'Ventilador industrial': {
+        'preventiva': (
+            ('Limpeza do rotor', 'Conferir o acúmulo de resíduos e realizar a limpeza programada.'),
+            ('Inspeção das pás do ventilador', 'Verificar as condições das pás e seus pontos de fixação.'),
+        ),
+        'preditiva': (
+            ('Análise de vibração do ventilador', 'Comparar os níveis de vibração do conjunto rotativo.'),
+            ('Monitoramento de vazão de ar', 'Avaliar tendências da vazão em condições semelhantes.'),
+        ),
+        'corretiva': (
+            ('Correção de ruído do ventilador', 'Investigar a origem do ruído e definir o reparo necessário.'),
+            ('Correção de desbalanceamento', 'Avaliar a condição do rotor e corrigir o desvio identificado.'),
+        ),
+    },
+    'Transportador': {
+        'preventiva': (
+            ('Inspeção do sistema de transporte', 'Verificar o estado dos componentes móveis e das proteções.'),
+            ('Revisão dos pontos de apoio', 'Conferir os apoios e a fixação do sistema de transporte.'),
+        ),
+        'preditiva': (
+            ('Monitoramento do acionamento', 'Avaliar tendências de carga e temperatura do acionamento.'),
+            ('Análise da velocidade de transporte', 'Comparar a velocidade de operação com o histórico.'),
+        ),
+        'corretiva': (
+            ('Correção de desalinhamento do transportador', 'Avaliar o alinhamento do sistema e corrigir o desvio.'),
+            ('Falha no transporte de material', 'Investigar a interrupção do transporte e restabelecer a operação.'),
+        ),
+    },
+    'Redutor': {
+        'preventiva': (
+            ('Inspeção do óleo do redutor', 'Conferir as condições e o nível do lubrificante previsto.'),
+            ('Inspeção de vedação do redutor', 'Verificar sinais de vazamento nos pontos de vedação.'),
+        ),
+        'preditiva': (
+            ('Análise de vibração do redutor', 'Avaliar tendências de vibração do conjunto de engrenagens.'),
+            ('Monitoramento térmico do redutor', 'Comparar a temperatura de operação com o histórico.'),
+        ),
+        'corretiva': (
+            ('Correção de vazamento de óleo', 'Identificar a origem da perda de óleo e avaliar o reparo.'),
+            ('Investigação de ruído no redutor', 'Diagnosticar a origem do ruído e a intervenção necessária.'),
+        ),
+    },
+}
+
+
+def equipment_type(name):
+    normalized = slug(name)
+    if normalized.startswith('sg.teste.'):
+        normalized = normalized[len('sg.teste.'):]
+    for kind in EQUIPMENT_TASKS:
+        prefix = slug(kind)
+        if normalized == prefix or normalized.startswith(prefix+'.'):
+            return kind
+    return None
+
+
+def equipment_catalog(name, kind):
+    equipment = equipment_type(name)
+    # Prioriza tarefas específicas antes das genéricas, sem alterar o tipo da OS.
+    specific = EQUIPMENT_TASKS.get(equipment, {}).get(kind, ())
+    return RNG.sample(specific, len(specific)) + RNG.sample(ORDER_TASKS[kind], len(ORDER_TASKS[kind]))

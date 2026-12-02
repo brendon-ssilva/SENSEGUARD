@@ -60,7 +60,8 @@ class OrdersWindow(tk.Toplevel):
         v={k:x.get() for k,x in self.vars.items()}
         try:
             mids=tuple(self.machines.values()) if v['machine']==ALL else (self.machines.get(v['machine']),)
-            p=make_order_plan(self.companies.get(v['company']),mids,self.creators.get(v['creator']),self.users.get(v['responsible']),int(v['amount']),v['kind'],v['priority'],v['status'])
+            names={mid:label.split(' — ',1)[1] for label,mid in self.machines.items()}
+            p=make_order_plan(self.companies.get(v['company']),mids,self.creators.get(v['creator']),self.users.get(v['responsible']),int(v['amount']),v['kind'],v['priority'],v['status'],machine_names=names)
         except ValueError as e: messagebox.showerror('Parâmetros inválidos',str(e),parent=self); return
         self.plan=p; self.preview_text='\n'.join([f'PRÉVIA — {len(p.orders)} OS | organização {p.company} | criador {p.creator} | responsável {p.responsible}. Nenhuma gravação.','Código e datas definidos na gravação pelo relógio do banco.']+[f'Máquina {o.machine} | {o.title} | {o.priority} | {o.status} | {o.hours}h | prevista em +{o.days} dia(s)' for o in p.orders]); self.write(self.preview_text); self.status.set('Revise as ordens antes de confirmar.'); self.controls()
     def save(self):
