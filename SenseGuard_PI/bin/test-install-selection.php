@@ -18,3 +18,30 @@ function sgSelectDatabase(array $allowed, array $occupied, ?string $previous, st
     }
     throw new RuntimeException('Nenhum nome de banco de teste livre (senseguard_teste ou senseguard_homologacao). Bancos existentes foram preservados. Confira o phpMyAdmin; nao importe schema.sql para usar o assistente.');
 }
+
+/** Valida apenas portas TCP; nao aceita DSN, opcoes ou nomes de host. */
+function sgParsePort(string $value): ?int
+{
+    $value = trim($value);
+    if (!preg_match('/^[0-9]{1,5}$/D', $value)) {
+        return null;
+    }
+    $port = (int) $value;
+    return $port >= 1 && $port <= 65535 ? $port : null;
+}
+
+/** Le somente a secao de servidor, nao a porta do cliente. */
+function sgIniServerPort(string $contents): ?int
+{
+    $server = false;
+    $port = null;
+    foreach (preg_split('/\R/', $contents) ?: [] as $line) {
+        $line = trim($line);
+        if (preg_match('/^\[([^\]]+)\]\s*(?:[;#].*)?$/D', $line, $m)) {
+            $server = strtolower(trim($m[1])) === 'mysqld';
+        } elseif ($server && preg_match('/^port\s*=\s*["\x27]?([0-9]+)["\x27]?\s*(?:[;#].*)?$/iD', $line, $m)) {
+            $port = sgParsePort($m[1]);
+        }
+    }
+    return $port;
+}

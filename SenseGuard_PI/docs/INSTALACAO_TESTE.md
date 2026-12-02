@@ -1,14 +1,14 @@
 # Instalação de teste por duplo clique (Windows/XAMPP)
 
 1. Baixe a versão e extraia a pasta dentro de htdocs do XAMPP. Inicie Apache e MySQL no painel do XAMPP.
-2. Na pasta SenseGuard_PI, dê duplo clique em PREPARAR_TESTE.bat. Confirme digitando SIM na janela.
+2. Na pasta SenseGuard_PI, dê duplo clique em PREPARAR_TESTE.bat. Confira a porta sugerida pelo my.ini (ou informe a porta correta), depois confirme SIM ou REINSTALAR.
 3. Abra o endereço indicado pelo assistente no navegador. Na primeira instalação, use admin.teste@senseguard.local / SenseGuard@123.
 4. Para testar e-mail e SMS, abra a pasta de mensagens informada pelo assistente (fora de htdocs). Os códigos são simulados, não enviados por provedores reais.
 5. Em um novo download, extraia em uma pasta nova, execute o mesmo .bat e confirme. O assistente reutiliza exclusivamente o banco que ele próprio criou, mantém a chave de segurança, preserva as contas e gera backup antes de aplicar migrations pendentes. Se não há migrations, não as reaplica.
 
 ## Proteções e limites
 - O assistente é CLI e não é um instalador web. Não inicia serviços automaticamente, não altera o httpd.conf nem o PATH, não baixa dependências, não exclui bancos e não modifica o banco senseguard.
-- Usa apenas XAMPP padrão (localhost:3306, root sem senha, Apache na porta 80 para o endereço sugerido). Com configuração personalizada, use o procedimento manual. PHP 8.1+, pdo_mysql e proc_open são necessários.
+- Usa MySQL local, root sem senha, porta sugerida por my.ini com confirmação/entrada manual (por exemplo, 3307), e Apache na porta 80 para o endereço sugerido. Com credenciais personalizadas, use o procedimento manual. PHP 8.1+, pdo_mysql e proc_open são necessários.
 - Cria senseguard_teste ou senseguard_homologacao somente se o nome estiver livre. Nunca adota banco existente sem o marcador e registro privado correspondentes. Se o banco registrado tiver sido excluído ou substituído por uma importação manual, propõe uma reinstalação em nome livre e exige confirmação REINSTALAR. Arquiva o registro anterior e a configuração reconhecida, preserva bancos existentes e cria nova chave de segurança. Se ambos estiverem ocupados, interrompe. Não importe schema.sql para usar o assistente.
 - O registro local, chave, mensagens e backups ficam em XAMPP/senseguard-local-test, fora do htdocs. Proteja a pasta com permissões NTFS adequadas ao operador e Apache; não publique nem compartilhe. Não apague o registro enquanto usar o banco. O config.local.php gerado é ignorado pelo Git. Configuração manual existente não é sobrescrita.
 - O config gerado exige requisições loopback e Host local, modo development e transporte file. Não use em produção, não exponha por proxy, túnel ou rede. A senha inicial de demonstração é pública e deve ser alterada para qualquer teste com acesso compartilhado.
@@ -23,3 +23,6 @@ Validação isolada (PHP 8.4 CLI e servidor embutido em Linux): a função sgCon
 
 ## Reinstalação após excluir o banco
 Feche o gerador e as versões antigas, extraia a versão atualizada em uma pasta nova, inicie Apache e MySQL e execute PREPARAR_TESTE.bat. Não importe SQL manualmente. Se for detectado registro antigo sem banco gerenciado, confirme REINSTALAR. Se o banco manual senseguard_teste estiver ocupado, o assistente usará senseguard_homologacao se estiver livre (ou o inverso). Confira o banco exibido e selecione-o no gerador. Use uma janela privativa ou limpe os cookies antigos do SenseGuard. A nova instalação verifica o usuário inicial e as três views. O schema.sql agora inclui a migração 008 e as três views, mas é uma alternativa de instalação manual, não um pré-requisito do BAT. O registro anterior e a configuração reconhecida são arquivados em backups; não exclua esses arquivos sem avaliar a necessidade de recuperação. Falhas parciais em banco próprio continuam bloqueadas até revisão manual.
+
+## Alteração da porta MySQL
+O assistente lê [mysqld] de mysql/bin/my.ini ou mysql/my.ini, permite confirmar ou digitar uma porta de 1 a 65535 e testa a conexão TCP e @@port antes de selecionar o banco. Não alterna automaticamente para outra instância. Usa a porta confirmada no PDO, config.local.php, migrador, registro privado e backup. Configurações geradas reconhecidas (inclusive versões anteriores em 3306/3307) são arquivadas antes de substituição; configurações manuais continuam bloqueadas. A chave e os dados só são reutilizados se o marcador de propriedade corresponder no servidor selecionado; caso contrário, a reinstalação exige REINSTALAR e um banco livre. A porta no gerador de dados deve ser informada conforme a saída do assistente. Não altere my.ini pelo instalador. Testes isolados de parsing em tests/installer/ports.php; homologação Windows/MySQL pendente.

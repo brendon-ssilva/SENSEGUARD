@@ -37,7 +37,7 @@ SenseGuard_PI/
 
 ## Instalação rápida de teste (Windows/XAMPP)
 
-Extraia em `htdocs`, inicie Apache e MySQL e dê duplo clique em `PREPARAR_TESTE.bat`. Confirme `SIM`. O assistente prepara um banco isolado e as mensagens simuladas, sem digitar comandos PHP. Em novos downloads, reutiliza somente o banco que ele criou e faz backup antes de migrations pendentes. Se o banco registrado foi excluído ou substituído, permite reinstalar em um nome livre após confirmação REINSTALAR. Não importe schema.sql para usar o assistente. Para abrir o gerador, use `SenseGuard-Data-Generator/ABRIR_GERADOR.bat` (Python previamente instalado). Leia [INSTALACAO_TESTE.md](docs/INSTALACAO_TESTE.md) para as restrições e recuperação de falhas.
+Extraia em `htdocs`, inicie Apache e MySQL e dê duplo clique em `PREPARAR_TESTE.bat`. Confirme a porta MySQL detectada ou informe a correta (por exemplo, 3307), depois confirme `SIM` ou `REINSTALAR`. O assistente prepara um banco isolado e as mensagens simuladas, sem digitar comandos PHP. Em novos downloads, reutiliza somente o banco que ele criou e faz backup antes de migrations pendentes. Se o banco registrado foi excluído ou substituído, permite reinstalar em um nome livre após confirmação REINSTALAR. Não importe schema.sql para usar o assistente. Para abrir o gerador, use `SenseGuard-Data-Generator/ABRIR_GERADOR.bat` (Python previamente instalado). Leia [INSTALACAO_TESTE.md](docs/INSTALACAO_TESTE.md) para as restrições e recuperação de falhas.
 
 ## Instalação no XAMPP (manual)
 

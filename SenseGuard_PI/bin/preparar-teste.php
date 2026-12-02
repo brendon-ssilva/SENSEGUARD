@@ -39,7 +39,7 @@ function sgRun(array $command): void
     sgCheck(proc_close($process) === 0, 'Processo auxiliar falhou. Leia a mensagem acima.');
 }
 
-function sgConfig(string $db, string $key, string $outbox): string
+function sgConfig(string $db, string $key, string $outbox, int $port = 3306, bool $legacy = false): string
 {
     // Configuracao gerada somente para o ambiente isolado. A restricao de Host
     // tambem evita aceitar um hostname externo resolvido para loopback.
@@ -61,11 +61,13 @@ GUARD;
     ];
     foreach ($vars as $name => $value) {
         $guard .= "\nputenv(" . var_export($name . '=' . $value, true) . ");";
-        $guard .= "\nif (getenv(" . var_export($name, true) . ") !== " . var_export($value, true)
-            . ") { throw new RuntimeException('Remova variaveis SetEnv conflitantes do Apache para este ambiente de teste.'); }";
+        if (!$legacy) {
+            $guard .= "\nif (getenv(" . var_export($name, true) . ") !== " . var_export($value, true)
+                . ") { throw new RuntimeException('Remova variaveis SetEnv conflitantes do Apache para este ambiente de teste.'); }";
+        }
     }
     return $guard . "\nreturn " . var_export([
-        'db' => ['host' => '127.0.0.1', 'port' => 3306, 'name' => $db, 'user' => 'root', 'pass' => ''],
+        'db' => ['host' => '127.0.0.1', 'port' => $port, 'name' => $db, 'user' => 'root', 'pass' => ''],
         'app' => ['env' => 'development', 'timezone' => 'America/Sao_Paulo'],
     ], true) . ";\n";
 }
@@ -114,6 +116,8 @@ try {
     $configFile = $project . '/config/config.local.php';
     $hasState = is_file($stateFile);
     $previousDb = null;
+    $previousPort = null;
+    $existingConfig = null;
     $state = $hasState ? json_decode((string) file_get_contents($stateFile), true, 512, JSON_THROW_ON_ERROR) : null;
     $allowed = ['senseguard_teste', 'senseguard_homologacao'];
     if ($hasState) {
@@ -123,20 +127,63 @@ try {
         $db = $state['db'];
         $previousDb = $db;
         $key = $state['key'];
-        $config = sgConfig($db, $key, $outbox);
-        sgCheck(!file_exists($configFile) || hash_equals($config, (string) file_get_contents($configFile)),
-            'Configuracao local ja existe e nao pertence a este assistente. Use uma copia limpa; nada sera sobrescrito.');
+        $previousPort = $state['port'] ?? null;
+        sgCheck($previousPort === null || (is_int($previousPort) && sgParsePort((string) $previousPort) !== null),
+            'Porta invalida no registro privado.');
+        if (file_exists($configFile)) {
+            $existingConfig = file_get_contents($configFile);
+            sgCheck(is_string($existingConfig), 'Nao foi possivel ler configuracao local.');
+        }
     } else {
         sgCheck(!file_exists($configFile), 'Configuracao local ja existe. Use uma copia limpa; nada sera sobrescrito.');
     }
 
-    try {
-        $server = new PDO('mysql:host=127.0.0.1;port=3306;charset=utf8mb4', 'root', '', [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_EMULATE_PREPARES => false,
-        ]);
-    } catch (PDOException $e) {
-        throw new RuntimeException('MySQL nao acessivel com o padrao XAMPP (127.0.0.1:3306, root, senha vazia). Inicie o MySQL; se personalizou credenciais, use a instalacao manual.');
+    $detected = null;
+    foreach ([$xampp . '/mysql/bin/my.ini', $xampp . '/mysql/my.ini'] as $ini) {
+        if (is_readable($ini)) {
+            $detected = sgIniServerPort((string) file_get_contents($ini));
+            if ($detected !== null) break;
+        }
     }
+    $suggested = $detected ?? $previousPort ?? 3306;
+    echo "Porta MySQL sugerida: {$suggested}" . ($detected !== null ? " (my.ini)" : "") . "\n";
+    $server = null;
+    while ($server === null) {
+        echo "Porta MySQL [{$suggested}] (Enter confirma; Q cancela): ";
+        $line = fgets(STDIN);
+        sgCheck($line !== false && strtoupper(trim($line)) !== 'Q', 'Operacao cancelada.');
+        $port = trim($line) === '' ? $suggested : sgParsePort($line);
+        if ($port === null) {
+            echo "Informe uma porta entre 1 e 65535.\n";
+            continue;
+        }
+        try {
+            $candidate = new PDO("mysql:host=127.0.0.1;port={$port};charset=utf8mb4", 'root', '', [
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_EMULATE_PREPARES => false,
+                PDO::ATTR_TIMEOUT => 3,
+            ]);
+            sgCheck((int) $candidate->query('SELECT @@port')->fetchColumn() === $port,
+                'O servidor respondeu com uma porta diferente. Confira o XAMPP.');
+            $server = $candidate;
+        } catch (PDOException $e) {
+            echo "MySQL nao acessivel em 127.0.0.1:{$port} com root e senha vazia. Confira o servico e a porta ou digite Q.\n";
+        }
+    }
+    // Reconhece apenas configuracoes geradas byte a byte, sem executar PHP existente.
+    // Registros anteriores a este ajuste nao gravavam a porta.
+    if ($hasState && $existingConfig !== null) {
+        $recognized = false;
+        foreach (array_unique([$previousPort ?? 3306, $port, 3306, 3307]) as $oldPort) {
+            foreach ([false, true] as $legacy) {
+                if (hash_equals(sgConfig($db, $key, $outbox, $oldPort, $legacy), $existingConfig)) {
+                    $recognized = true;
+                }
+            }
+        }
+        sgCheck($recognized, 'Configuracao local manual ou modificada. Preserve-a fora de htdocs e execute o assistente em uma copia limpa; nada sera sobrescrito.');
+    }
+    $config = $hasState ? sgConfig($db, $key, $outbox, $port) : '';
+    echo "Conexao MySQL confirmada na porta {$port}.\n";
     $exists = static function (string $name) use ($server): bool {
         $query = $server->prepare('SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = ?');
         $query->execute([$name]);
@@ -163,7 +210,7 @@ try {
     $fresh = $mode !== 'update';
     if ($fresh) {
         $key = bin2hex(random_bytes(32));
-        $config = sgConfig($db, $key, $outbox);
+        $config = sgConfig($db, $key, $outbox, $port);
         if ($mode === 'recover') {
             echo "Banco anterior ausente ou sem marcador correspondente: {$previousDb}\n";
             echo "Novo banco isolado: {$db}. Nenhum banco existente sera alterado.\n";
@@ -174,6 +221,13 @@ try {
         }
     } else {
         echo "Banco de teste gerenciado: {$db}\n";
+        if ($previousPort !== null && $previousPort !== $port) {
+            echo "Marcador do banco confirmado na nova porta. O registro local sera atualizado.\n";
+        }
+    }
+    $replaceConfig = $existingConfig !== null && !hash_equals($config, $existingConfig);
+    if ($replaceConfig) {
+        echo "A configuracao gerada anterior sera arquivada antes de atualizar.\n";
     }
     $confirmation = $mode === 'recover' ? 'REINSTALAR' : 'SIM';
     echo "Digite {$confirmation} e pressione Enter para preparar este ambiente local: ";
@@ -195,26 +249,35 @@ try {
             $suffix = date('Ymd-His') . '-' . bin2hex(random_bytes(4));
             sgCheck(rename($stateFile, $backups . '/instalacao-' . $suffix . '.json'),
                 'Nao foi possivel arquivar o registro anterior.');
-            if (file_exists($configFile)) {
-                sgCheck(rename($configFile, $backups . '/config-' . $suffix . '.php'),
-                    'Nao foi possivel arquivar a configuracao anterior.');
-            }
         }
-        sgWriteNew($stateFile, json_encode(['db' => $db, 'key' => $key], JSON_THROW_ON_ERROR));
+        sgWriteNew($stateFile, json_encode(['db' => $db, 'key' => $key, 'port' => $port], JSON_THROW_ON_ERROR));
+    } elseif ($previousPort !== $port) {
+        $suffix = date('Ymd-His') . '-' . bin2hex(random_bytes(4));
+        sgCheck(rename($stateFile, $backups . '/instalacao-' . $suffix . '.json'),
+            'Nao foi possivel arquivar o registro anterior.');
+        sgWriteNew($stateFile, json_encode(['db' => $db, 'key' => $key, 'port' => $port], JSON_THROW_ON_ERROR));
     }
 
     $pending = sgMigrations($server, $project);
     if (!$fresh && $pending !== []) {
         $backup = $backups . '/' . $db . '-' . date('Ymd-His') . '-' . bin2hex(random_bytes(4)) . '.sql';
         echo "Criando backup privado antes de atualizar...\n";
-        sgRun([$xampp . '/mysql/bin/mysqldump.exe', '--no-defaults', '--host=127.0.0.1', '--port=3306', '--user=root',
+        sgRun([$xampp . '/mysql/bin/mysqldump.exe', '--no-defaults', '--host=127.0.0.1', '--port=' . $port, '--user=root',
             '--single-transaction', '--skip-lock-tables', '--result-file=' . $backup, $db]);
         sgCheck(is_file($backup) && filesize($backup) > 0, 'Backup nao foi criado; atualizacao cancelada.');
         echo "Backup: {$backup}\n";
     }
+    if ($replaceConfig) {
+        sgCheck(is_file($configFile) && hash_equals($existingConfig, (string) file_get_contents($configFile)),
+            'Configuracao alterada durante a preparacao. Nenhuma configuracao sera sobrescrita.');
+        $suffix = date('Ymd-His') . '-' . bin2hex(random_bytes(4));
+        sgCheck(rename($configFile, $backups . '/config-' . $suffix . '.php'),
+            'Nao foi possivel arquivar a configuracao anterior.');
+    }
     if (!file_exists($configFile)) {
         sgWriteNew($configFile, $config);
     }
+    sgCheck(hash_equals($config, (string) file_get_contents($configFile)), 'Configuracao nao corresponde ao banco selecionado.');
     if ($pending !== [] || $fresh) {
         $server->exec("UPDATE sg_local_install SET estado = 'preparando'");
         sgRun([PHP_BINARY, $project . '/bin/migrate.php']);
@@ -237,7 +300,7 @@ try {
     }
     $relative = substr($project, strlen($htdocs) + 1);
     $url = 'http://localhost/' . implode('/', array_map('rawurlencode', explode('/', $relative))) . '/public/';
-    echo "\nAmbiente pronto. Banco: {$db}\n";
+    echo "\nAmbiente pronto. Banco: {$db}\nPorta MySQL: {$port}\n";
     echo "Endereco (Apache na porta padrao): {$url}\n";
     if ($fresh) {
         echo "Usuario inicial: admin.teste@senseguard.local\nSenha inicial: SenseGuard@123\n";
