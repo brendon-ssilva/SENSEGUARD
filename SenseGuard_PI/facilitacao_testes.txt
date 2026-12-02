@@ -12,3 +12,5 @@ Limitações: XAMPP padrão; não inicia serviços, não instala Python, não en
 
 Novo ABRIR_GERADOR.bat na pasta do gerador: prepara ambiente virtual e dependencias quando necessario e abre o aplicativo sem comandos manuais. Python e Tkinter continuam pre-requisitos; primeiro preparo pode exigir internet. Credenciais do banco sao informadas na interface.
 O config gerado verifica conflitos de variaveis de ambiente; o backup ignora arquivos de opcoes do mysqldump.
+
+Validação isolada (PHP 8.4 CLI e servidor embutido em Linux): a função sgConfig copiada do código gerou um arquivo válido no php -l; 6 verificações passaram (banco, ambiente, chave, transporte, caminho com espaços/apóstrofo e senha do seed). Quatro requisições HTTP locais passaram (localhost e 127.0.0.1 aceitos; dois Hosts externos rejeitados). Não houve execução integral do instalador, BAT, Apache, MySQL/MariaDB, backup, atualização real ou gerador no Windows. O ambiente de validação não tem pdo_mysql. Antes de atualizar, feche outras cópias do SenseGuard e pause o gerador; utilize somente a versão nova com o banco atualizado.

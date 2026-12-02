@@ -18,3 +18,5 @@
 
 ## Gerador opcional
 Na pasta irmã SenseGuard-Data-Generator, dê duplo clique em ABRIR_GERADOR.bat. Python 3.12/3.13 com Tkinter deve estar instalado; o primeiro preparo pode exigir internet. Informe o banco exibido pelo instalador e valide a conexão. A instalação e a simulação real ainda precisam ser testadas no Windows. Se já configurou SetEnv para os códigos em uma tentativa anterior, remova somente as diretivas conflitantes referentes a esta instalação de teste e reinicie o Apache; o config gerado verifica conflitos.
+
+Validação isolada (PHP 8.4 CLI e servidor embutido em Linux): a função sgConfig copiada do código gerou um arquivo válido no php -l; 6 verificações passaram (banco, ambiente, chave, transporte, caminho com espaços/apóstrofo e senha do seed). Quatro requisições HTTP locais passaram (localhost e 127.0.0.1 aceitos; dois Hosts externos rejeitados). Não houve execução integral do instalador, BAT, Apache, MySQL/MariaDB, backup, atualização real ou gerador no Windows. O ambiente de validação não tem pdo_mysql. Antes de atualizar, feche outras cópias do SenseGuard e pause o gerador; utilize somente a versão nova com o banco atualizado.
