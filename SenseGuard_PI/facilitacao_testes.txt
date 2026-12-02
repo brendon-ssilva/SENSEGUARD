@@ -1,0 +1,11 @@
+SENSEGUARD — FACILITAÇÃO DO AMBIENTE DE TESTES
+
+Novo PREPARAR_TESTE.bat: encontra XAMPP pela pasta ancestral e invoca o PHP sem PATH ou comandos manuais.
+Novo bin/preparar-teste.php: cria banco exclusivo, gera config local, aplica migrações existentes, cadastra administrador inicial, gera chave e habilita mensagens simuladas.
+Atualizações: reutiliza apenas banco identificado como pertencente ao instalador, preserva chave e usuários, faz backup antes de migrações pendentes e bloqueia tentativa após falha parcial.
+Proteções: execução CLI, banco restrito a senseguard_teste/senseguard_homologacao, config manual não sobrescrita, arquivos privados fora de htdocs, acesso local, confirmação SIM.
+README e docs/INSTALACAO_TESTE.md: roteiro de duplo clique e limitações.
+
+Uso: extrair em htdocs, iniciar Apache/MySQL, abrir PREPARAR_TESTE.bat, confirmar SIM, acessar URL exibido. Login inicial: admin.teste@senseguard.local / SenseGuard@123 (apenas teste local).
+
+Limitações: XAMPP padrão; não inicia serviços, não instala Python, não envia mensagens reais e não restaura backups automaticamente. A homologação Windows/MySQL permanece pendente.

@@ -35,7 +35,11 @@ SenseGuard_PI/
 └── docs/                    API.md e MUDANCAS.md
 ```
 
-## Instalação no XAMPP
+## Instalação rápida de teste (Windows/XAMPP)
+
+Extraia em `htdocs`, inicie Apache e MySQL e dê duplo clique em `PREPARAR_TESTE.bat`. Confirme `SIM`. O assistente prepara um banco isolado e as mensagens simuladas, sem digitar comandos PHP. Em novos downloads, reutiliza somente o banco que ele criou e faz backup antes de migrations pendentes. Leia [INSTALACAO_TESTE.md](docs/INSTALACAO_TESTE.md) para as restrições e recuperação de falhas.
+
+## Instalação no XAMPP (manual)
 
 1. Copie a pasta para `C:\xampp\htdocs\SENSEGUARD` e inicie **Apache** e **MySQL**.
 2. Crie a configuração: copie `config/config.local.php.example` para `config/config.local.php` e confira usuário/senha do banco (no XAMPP: `root` sem senha). Para uso local deixe `'env' => 'development'`.
