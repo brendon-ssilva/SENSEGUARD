@@ -148,9 +148,18 @@ final class AccountSecurity
         if (!is_string($code)) throw $invalid;
         $code = trim($code);
         if ($allowBackup && preg_match('/^[a-fA-F0-9]{32}$/D', $code)) {
-            $stmt = $this->pdo->prepare('DELETE FROM seguranca_recuperacao WHERE id_usuario = ? AND codigo_hash = ?');
-            $stmt->execute([$uid, $this->digest('backup:' . $uid . ':' . strtolower($code))]);
-            if ($stmt->rowCount() !== 1) throw $invalid;
+            $this->pdo->beginTransaction();
+            try {
+                $current = $this->account($uid, true);
+                if (empty($current['mfa_telefone']) || (int) $current['versao_sessao'] !== (int) $row['versao_sessao']) throw $invalid;
+                $stmt = $this->pdo->prepare('DELETE FROM seguranca_recuperacao WHERE id_usuario = ? AND codigo_hash = ?');
+                $stmt->execute([$uid, $this->digest('backup:' . $uid . ':' . strtolower($code))]);
+                if ($stmt->rowCount() !== 1) throw $invalid;
+                $this->pdo->commit();
+            } catch (Throwable $e) {
+                if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+                throw $e;
+            }
             return;
         }
         if (!preg_match('/^[0-9]{6}$/D', $code)) throw $invalid;

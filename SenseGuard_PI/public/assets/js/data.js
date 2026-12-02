@@ -29,6 +29,7 @@ export async function refreshAllData() {
 
 /** Insere ou substitui um registro numa lista do estado (usado após salvar ordens e usuários). */
 export function upsert(listName, record) {
+  generation += 1;
   const id = String(record.id);
   const items = state[listName];
   const index = items.findIndex((item) => String(item.id) === id);
@@ -55,7 +56,7 @@ export function startMonitoring() {
   function busy() {
     return state.modalContext !== null || state.deleteId !== null ||
       document.getElementById("modal_overlay")?.classList.contains("show") ||
-      document.activeElement?.matches("input, textarea, select, [contenteditable=true]");
+      document.activeElement?.matches("input:not([data-input]), textarea, select, [contenteditable=true]");
   }
   async function tick() {
     try {

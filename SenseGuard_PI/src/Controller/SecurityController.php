@@ -90,16 +90,31 @@ final class SecurityController
         $flow['channel'] = $channel;
         $flow['target'] = $target;
         $flow['purpose'] = $kind . '-' . $flow['operation'] . '-' . $stage;
-        $flow['challenge'] = $this->security->issue($row, $flow['purpose'], $channel, $target, $request->ip());
+        try {
+            $flow['challenge'] = $this->security->issue($row, $flow['purpose'], $channel, $target, $request->ip());
+        } catch (ApiException $e) {
+            if ($e->status() !== 503 || !($stage === 'old' || ($kind === 'reset' && $stage === 'sms'))) throw $e;
+            $flow['challenge'] = '';
+        }
         $this->app->session()->set('security_' . $kind, $flow);
         return ['stage' => $stage, 'channel' => $channel];
     }
 
     private function resend(string $kind, Request $request): array
     {
-        if ($kind === 'reset' && !$this->app->session()->has('security_reset')) {
+        if ($kind === 'reset') {
             $this->security->rate('reset-resend-ip', $request->ip(), 10);
-            return ['stage' => 'email', 'channel' => 'email'];
+            $pending = $this->app->session()->get('security_reset');
+            if (!is_array($pending) || ($pending['stage'] ?? '') === 'email') {
+                try {
+                    $flow = $this->pending('reset');
+                    $row = $this->flowAccount($flow);
+                    $this->challenge('reset', $row, $flow, 'email', 'email', (string) $row['email'], $request);
+                } catch (Throwable) {
+                    // Não revela existência, bloqueio ou falha de entrega.
+                }
+                return ['stage' => 'email', 'channel' => 'email'];
+            }
         }
         $flow = $this->pending($kind);
         $row = $this->flowAccount($flow, $kind === 'settings');
@@ -127,10 +142,15 @@ final class SecurityController
 
     private function resetConfirm(array $input, Request $request): array
     {
-        $flow = $this->pending('reset');
-        $row = $this->flowAccount($flow);
-        if (!in_array($flow['stage'], ['email', 'sms'], true)) throw new ApiException(422, 'Confirmação inválida.');
-        $this->security->consume($row, $flow['challenge'], $flow['purpose'], $input['code'] ?? null, $request->ip(), $flow['stage'] === 'sms');
+        $this->security->rate('reset-confirm-ip', $request->ip(), 30);
+        try {
+            $flow = $this->pending('reset');
+            $row = $this->flowAccount($flow);
+            if (!in_array($flow['stage'], ['email', 'sms'], true)) throw new ApiException(422, 'Confirmação inválida.');
+            $this->security->consume($row, $flow['challenge'], $flow['purpose'], $input['code'] ?? null, $request->ip(), $flow['stage'] === 'sms');
+        } catch (Throwable) {
+            throw new ApiException(422, 'Código inválido, expirado ou já utilizado.');
+        }
         if ($flow['stage'] === 'email' && !empty($row['mfa_telefone'])) {
             return $this->challenge('reset', $row, $flow, 'sms', 'sms', (string) $row['mfa_telefone'], $request);
         }

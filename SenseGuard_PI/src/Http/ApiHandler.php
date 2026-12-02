@@ -53,7 +53,8 @@ final class ApiHandler
             return (new IntegrationSensorController($this->app->pdo()))->index($request);
         }
 
-        $user = $this->app->authenticator()->currentUser();
+        $background = $entity === 'monitoring' || (in_array($entity, ['readings','readings-query'], true) && $request->header('X-SenseGuard-Poll') === '1');
+        $user = $this->app->authenticator()->currentUser(!$background);
         if ($user === null) {
             throw new ApiException(401, 'Sua sessão expirou. Entre novamente.');
         }

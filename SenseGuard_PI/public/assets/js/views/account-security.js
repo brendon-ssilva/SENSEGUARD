@@ -45,7 +45,7 @@ export async function bindAccountSecurity() {
     const form = overlay.querySelector("form"), feedback = overlay.querySelector("p");
     const previous = document.activeElement;
     let stage = "start", channel = "", busy = false;
-    function close() { overlay.remove(); document.removeEventListener("keydown", key); previous?.focus(); }
+    function close(force = false) { if (busy && force !== true) return; overlay.remove(); document.removeEventListener("keydown", key); previous?.focus(); }
     function key(e) {
       if (e.key === "Escape") close();
       if (e.key === "Tab") {
@@ -94,7 +94,7 @@ export async function bindAccountSecurity() {
         if (result.logout) { window.location.assign("index.php?reset=1"); return; }
         if (result.success) {
           status = result.status;
-          close();
+          close(true);
           if (connected()) {
             paint(result.recoveryCodes || []);
             const email = host.closest("section")?.querySelector(".settings-security-info strong");

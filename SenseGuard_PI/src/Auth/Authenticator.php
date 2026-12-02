@@ -27,7 +27,7 @@ final class Authenticator
     }
 
     /** Usuário da sessão atual, revalidado no banco a cada requisição (ou null). */
-    public function currentUser(): ?CurrentUser
+    public function currentUser(bool $touch = true): ?CurrentUser
     {
         $sessionId = $this->session->get('user_id');
         if (!is_string($sessionId) || !ctype_digit($sessionId) || (int) $sessionId < 1) {
@@ -62,7 +62,7 @@ final class Authenticator
 
         $this->session->set('user_role', $user->role->value);
         $this->session->set('corporation_id', (string) $user->corporationId);
-        $this->session->set('last_activity', time());
+        if ($touch) $this->session->set('last_activity', time());
 
         return $user;
     }
@@ -107,7 +107,13 @@ final class Authenticator
             $this->session->remove('user_id');
             $this->session->regenerate();
             $service = new AccountSecurity($this->pdo, !$this->isProduction);
-            $challenge = $service->issue($row, 'login', 'sms', (string) $row['mfa_telefone'], $ip);
+            try {
+                $challenge = $service->issue($row, 'login', 'sms', (string) $row['mfa_telefone'], $ip);
+            } catch (ApiException $e) {
+                if ($e->status() !== 503) throw $e;
+                // Falha de entrega não autoriza login; somente um backup válido pode concluir.
+                $challenge = '';
+            }
             $this->session->set('pending_login', [
                 'id' => $user->id, 'version' => (int) $row['versao_sessao'],
                 'challenge' => $challenge, 'expires' => time() + AccountSecurity::TTL,
@@ -123,6 +129,8 @@ final class Authenticator
         $user = CurrentUser::fromRow($row);
         if ($user === null) throw new ApiException(403, 'Conta indisponível.');
         $this->session->remove('pending_login');
+        $this->session->remove('security_reset');
+        $this->session->remove('security_settings');
         $this->session->regenerate();
         $this->session->set('security_version', (int) $row['versao_sessao']);
         $now = time();
