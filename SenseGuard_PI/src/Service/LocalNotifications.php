@@ -12,7 +12,8 @@ final class LocalNotifications
     {
         $dir = realpath((string) getenv('SENSEGUARD_DEV_OUTBOX'));
         $project = realpath(dirname(__DIR__, 2));
-        $root = realpath((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''));
+        $documentRoot = (string) ($_SERVER['DOCUMENT_ROOT'] ?? '');
+        $root = $documentRoot !== '' ? realpath($documentRoot) : false;
         $inside = static function (string $path, string $base): bool {
             $path = strtolower(str_replace('\\', '/', $path));
             $base = strtolower(rtrim(str_replace('\\', '/', $base), '/'));

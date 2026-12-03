@@ -77,7 +77,7 @@ final class SecurityDelivery
             $url = 'https://api.brevo.com/v3/smtp/email';
             $body = json_encode(['sender' => ['email' => $sender, 'name' => 'SenseGuard'],
                 'to' => [['email' => $target]], 'subject' => 'SenseGuard — Segurança da conta',
-                'textContent' => $message, 'htmlContent' => SecurityMail::render($message)], JSON_THROW_ON_ERROR);
+                'htmlContent' => SecurityMail::render($message)], JSON_THROW_ON_ERROR);
             $headers = ['api-key: ' . $key, 'Content-Type: application/json', 'Accept: application/json'];
             $auth = null;
         } else {

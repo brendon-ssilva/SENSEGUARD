@@ -13,6 +13,9 @@ try {
     if ($config->get('app.env') !== 'development' || getenv('SENSEGUARD_SECURITY_TRANSPORT') !== 'file') {
         throw new RuntimeException('Execute PREPARAR_TESTE.bat primeiro. Configurador exclusivo de teste local.');
     }
+    if ((getenv('SENSEGUARD_EMAIL_TRANSPORT') ?: '') !== '' || (getenv('SENSEGUARD_SMS_TRANSPORT') ?: '') !== '') {
+        throw new RuntimeException('Remova variáveis de transporte explícitas para utilizar o configurador local.');
+    }
     $path = LocalNotifications::path();
     $xampp = realpath($argv[1] ?? '');
     $expected = $xampp === false ? false : realpath($xampp . '/senseguard-local-test/mensagens');

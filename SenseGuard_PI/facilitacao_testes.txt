@@ -19,4 +19,4 @@ Correção de reinstalação: registro antigo sem banco ou sem marcador correspo
 
 Porta MySQL configurável: leitura de my.ini, confirmação ou entrada manual, verificação TCP/@@port, uso consistente em configuração, registro e backup. Configuração gerada anterior reconhecida e arquivada sem sobrescrever arquivos manuais. Testes isolados adicionados; execução integrada pendente.
 
-Configuração local do Brevo: CONFIGURAR_NOTIFICACOES.bat, entrada oculta da chave, envio de teste, JSON privado fora de htdocs por instalação, modo híbrido e retorno à simulação. Template HTML e texto simples. Sem migrações. Testes adicionados; homologação Windows e entrega Brevo pendentes.
+Configuração local do Brevo: CONFIGURAR_NOTIFICACOES.bat, entrada oculta da chave, envio de teste, JSON privado fora de htdocs por instalação, modo híbrido e retorno à simulação. Template HTML no e-mail real; texto simples no SMS e na simulação. Sem migrações. Testes adicionados; homologação Windows e entrega Brevo pendentes.

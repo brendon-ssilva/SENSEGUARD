@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace SenseGuard\Service;
 
-/** HTML autocontido; texto simples permanece disponível para acessibilidade. */
+/** HTML autocontido, com texto legível e sem imagens externas. */
 final class SecurityMail
 {
     public static function render(string $message): string
