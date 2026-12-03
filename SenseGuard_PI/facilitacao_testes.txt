@@ -18,3 +18,5 @@ Validação isolada (PHP 8.4 CLI e servidor embutido em Linux): a função sgCon
 Correção de reinstalação: registro antigo sem banco ou sem marcador correspondente agora permite criar banco livre com confirmação REINSTALAR, arquivando registro/config reconhecidos e preservando bancos existentes. schema.sql inclui a migração 008 e as três views. Nova instalação verifica seed, migrações e views. Testes isolados de seleção adicionados; homologação integrada permanece pendente.
 
 Porta MySQL configurável: leitura de my.ini, confirmação ou entrada manual, verificação TCP/@@port, uso consistente em configuração, registro e backup. Configuração gerada anterior reconhecida e arquivada sem sobrescrever arquivos manuais. Testes isolados adicionados; execução integrada pendente.
+
+Configuração local do Brevo: CONFIGURAR_NOTIFICACOES.bat, entrada oculta da chave, envio de teste, JSON privado fora de htdocs por instalação, modo híbrido e retorno à simulação. Template HTML e texto simples. Sem migrações. Testes adicionados; homologação Windows e entrega Brevo pendentes.

@@ -15,17 +15,37 @@ final class SecurityDelivery
 
     public function send(string $channel, string $target, string $message): void
     {
-        if (getenv('SENSEGUARD_SECURITY_TRANSPORT') === 'file') {
+        if (!in_array($channel, ['email', 'sms'], true)) {
+            throw new ApiException(503, 'Canal de confirmação indisponível.');
+        }
+        $explicit = getenv($channel === 'email' ? 'SENSEGUARD_EMAIL_TRANSPORT' : 'SENSEGUARD_SMS_TRANSPORT');
+        $legacy = getenv('SENSEGUARD_SECURITY_TRANSPORT');
+        $mode = $explicit !== false && $explicit !== '' ? $explicit
+            : ($legacy === 'file' ? 'file' : ($channel === 'email' ? 'brevo' : 'twilio'));
+        $local = null;
+        // O instalador antigo continua com file. Somente a instalação local
+        // explicitamente configurada passa a enviar e-mail real.
+        if ($channel === 'email' && $this->development && $mode === 'file' && ($explicit === false || $explicit === '')) {
+            try {
+                $outbox = LocalNotifications::outbox();
+                if (basename($outbox) === 'mensagens' && basename(dirname($outbox)) === 'senseguard-local-test') {
+                    $local = LocalNotifications::read();
+                    if ($local !== null) $mode = 'brevo';
+                }
+            } catch (\Throwable $e) {
+                throw new ApiException(503, 'Configuração local de notificações indisponível.');
+            }
+        }
+        if (!in_array($mode, ['file', $channel === 'email' ? 'brevo' : 'twilio'], true)) {
+            throw new ApiException(503, 'Transporte de confirmação inválido.');
+        }
+        if ($mode === 'file') {
             if (!$this->development) {
                 throw new ApiException(503, 'Serviço de confirmação indisponível.');
             }
-            $dir = realpath((string) getenv('SENSEGUARD_DEV_OUTBOX'));
-            $project = realpath(dirname(__DIR__, 2));
-            $documentRoot = realpath((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''));
-            $inside = static fn (string $path, string $root): bool => $path === $root ||
-                str_starts_with(strtolower(str_replace('\\', '/', $path)), strtolower(rtrim(str_replace('\\', '/', $root), '/') . '/'));
-            if ($dir === false || $project === false || !is_dir($dir) || !is_writable($dir)
-                || $inside($dir, $project) || ($documentRoot !== false && $inside($dir, $documentRoot))) {
+            try {
+                $dir = LocalNotifications::outbox();
+            } catch (\RuntimeException $e) {
                 throw new ApiException(503, 'Configure uma caixa de teste privada fora da raiz web.');
             }
             $file = $dir . DIRECTORY_SEPARATOR . bin2hex(random_bytes(16)) . '.txt';
@@ -52,12 +72,12 @@ final class SecurityDelivery
             throw new ApiException(503, 'Serviço de confirmação indisponível.');
         }
         if ($channel === 'email') {
-            $key = self::env('SENSEGUARD_BREVO_API_KEY');
-            $sender = self::env('SENSEGUARD_MAIL_FROM');
+            $key = $local['key'] ?? self::env('SENSEGUARD_BREVO_API_KEY');
+            $sender = $local['sender'] ?? self::env('SENSEGUARD_MAIL_FROM');
             $url = 'https://api.brevo.com/v3/smtp/email';
             $body = json_encode(['sender' => ['email' => $sender, 'name' => 'SenseGuard'],
                 'to' => [['email' => $target]], 'subject' => 'SenseGuard — Segurança da conta',
-                'textContent' => $message], JSON_THROW_ON_ERROR);
+                'textContent' => $message, 'htmlContent' => SecurityMail::render($message)], JSON_THROW_ON_ERROR);
             $headers = ['api-key: ' . $key, 'Content-Type: application/json', 'Accept: application/json'];
             $auth = null;
         } else {
@@ -90,6 +110,8 @@ final class SecurityDelivery
             $result = curl_exec($curl);
             $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
             if ($result === false || $status < 200 || $status >= 300) {
+                // Apenas código HTTP; nunca registrar payload, destinatário, OTP ou chave.
+                error_log('SenseGuard: falha de entrega ' . $channel . ' HTTP ' . $status);
                 throw new ApiException(503, 'Não foi possível enviar a confirmação. Tente novamente.');
             }
         } finally {

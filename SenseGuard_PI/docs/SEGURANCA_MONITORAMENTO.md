@@ -29,3 +29,15 @@ Os intervalos de polling são nominais, sem medição integrada. O histórico at
 
 ## Validação isolada executada
 PHP 8.4 CLI: 8/8 verificações dos métodos de validação copiados de AccountSecurity.php, com exceção substituta; não corresponde à suíte PHP completa. JavaScript: 4/4 verificações da função chartHtml e escape h extraídas do código da branch, sem DOM/navegador. Não houve execução integrada nem confirmação de CI. O ambiente não dispõe de pdo_mysql, cURL e servidor MySQL; a clonagem direta também não estava disponível.
+
+
+## Envio real de e-mail no XAMPP (modo híbrido)
+
+1. Execute PREPARAR_TESTE.bat na versão atualizada, usando o banco gerenciado existente. Não importe SQL.
+2. Abra CONFIGURAR_NOTIFICACOES.bat e escolha 1. Confirme o remetente verificado no Brevo e um endereço real de teste sob seu controle. Confirme SIM e cole a chave API na entrada oculta.
+3. Se a API aceitar o envio, o configurador salva as credenciais em arquivo JSON privado por chave da instalação, em XAMPP/senseguard-local-test (fora de htdocs). A chave não vai para Git, argumentos de processo ou logs. O arquivo contém segredo em texto legível pelo PHP: restrinja permissões NTFS ao operador/Apache, não compartilhe, não envie backups desse diretório. Não é cofre criptografado.
+4. Confira a caixa de entrada, spam e logs transacionais no Brevo. Use uma conta de teste com e-mail real para validar confirmação, reset e aviso de troca de senha; códigos SMS continuam em mensagens/*.txt. Não use endereços fictícios do gerador para envio real.
+5. Para retornar ao modo totalmente simulado, abra o mesmo BAT, escolha 2 e confirme SIM. Isso remove somente a configuração local do Brevo; não revoga a chave no provedor. Não modifica banco, senhas ou configuração de autenticação.
+6. Novos downloads que reutilizam a mesma chave de instalação reaproveitam a configuração. Uma reinstalação com nova chave exige configurar novamente. Proteja ou remova arquivos antigos quando não forem necessários.
+
+Apenas o modo local development com transporte legado file usa o arquivo privado. Em produção configure SENSEGUARD_EMAIL_TRANSPORT=brevo e SENSEGUARD_SMS_TRANSPORT=twilio e as variáveis de ambiente de cada provedor; file continua proibido em produção. Variáveis explícitas de transporte prevalecem sobre o arquivo local. O template HTML é autocontido, sem rastreadores ou recursos externos inseridos pelo aplicativo; texto simples continua disponível. O Brevo pode alterar o remetente Gmail ou restringir envios conforme sua política. API aceitar não equivale a entrega. A chave restrita deve permitir e-mails transacionais. Se falhar, consulte o código HTTP no log do PHP e os logs do Brevo; não compartilhe chaves ou códigos. Não desative verificação TLS. O script usa PowerShell com política RemoteSigned (se o Windows bloquear arquivo baixado, revise a origem e desbloqueie somente o arquivo verificado pelas propriedades; não altere a política global). A integração Twilio real ainda exige conta e configuração; não é ativada pelo configurador atual.

@@ -154,3 +154,6 @@ No menu **Histórico de leituras**, filtre por sensor/máquina, tipo, origem, pe
 ## Segurança da conta e monitoramento contínuo
 
 Consulte [melhorias.txt](melhorias.txt) e [SEGURANCA_MONITORAMENTO.md](docs/SEGURANCA_MONITORAMENTO.md) para configurar os provedores, executar a migração 011 e homologar os fluxos novos. As evidências anteriores não abrangem estas funcionalidades.
+
+### Notificações reais no ambiente local
+Após PREPARAR_TESTE.bat, execute CONFIGURAR_NOTIFICACOES.bat para testar e ativar Brevo com SMS simulado. Veja [SEGURANCA_MONITORAMENTO.md](docs/SEGURANCA_MONITORAMENTO.md).
