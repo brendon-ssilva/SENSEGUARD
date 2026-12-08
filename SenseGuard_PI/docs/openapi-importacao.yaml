@@ -18,6 +18,12 @@ paths:
           schema:
             type: string
             enum: [imports-formats, imports]
+        - name: tipo
+          in: query
+          schema:
+            type: string
+            enum: [readings, machines, sensors]
+            default: readings
         - name: id
           in: query
           description: Obrigatório para entity=imports.
@@ -55,6 +61,12 @@ paths:
           schema:
             type: string
             enum: [imports, imports-validate]
+        - name: tipo
+          in: query
+          schema:
+            type: string
+            enum: [readings, machines, sensors]
+            default: readings
       requestBody:
         required: true
         content:
@@ -122,7 +134,7 @@ components:
             enum: [csv, xlsx]
         entidade:
           type: string
-          enum: [readings]
+          enum: [readings, machines, sensors]
         cabecalho:
           type: array
           items:
@@ -151,7 +163,7 @@ components:
           type: string
         codigo:
           type: string
-          enum: [INVALID_VALUE, DUPLICATE, UNKNOWN_SENSOR]
+          enum: [INVALID_VALUE, DUPLICATE, UNKNOWN_SENSOR, UNKNOWN_MACHINE]
         mensagem:
           type: string
     Result:
@@ -162,7 +174,7 @@ components:
           type: boolean
         status:
           type: string
-          enum: [validado, invalido, concluido, rejeitado]
+          enum: [validado, invalido, concluido, concluido_com_pendencias, rejeitado]
         importacao_id:
           type: string
           nullable: true
@@ -187,6 +199,33 @@ components:
             $ref: '#/components/schemas/RowError'
         erros_truncados:
           type: boolean
+        entidade:
+          type: string
+          enum: [readings, machines, sensors]
+        registros_com_pendencias:
+          type: integer
+        pendencias_truncadas:
+          type: boolean
+        pendencias:
+          type: array
+          items:
+            type: object
+            properties:
+              linha:
+                type: integer
+              campos:
+                type: array
+                items:
+                  type: string
+        cadastros:
+          type: array
+          items:
+            type: object
+            properties:
+              linha:
+                type: integer
+              id:
+                type: string
         criado_em:
           type: string
         id_usuario:

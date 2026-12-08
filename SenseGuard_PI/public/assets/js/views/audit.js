@@ -9,6 +9,7 @@ import { toastError } from "../ui/toast.js";
 
 const ACTIONS = {
   criar: { cls: "emerald", label: "Criou" },
+  create: { cls: "emerald", label: "Importou" },
   atualizar: { cls: "blue", label: "Alterou" },
   excluir: { cls: "crimson", label: "Excluiu" },
   login: { cls: "muted", label: "Entrou" },
@@ -22,6 +23,7 @@ const TARGETS = {
   users: "Usuário",
   me: "Perfil",
   auth: "Acesso",
+  imports: "Importação",
 };
 
 const show = (value) => (value === null || value === undefined || value === "" ? "—" : String(value));
@@ -37,6 +39,7 @@ function summarize(entry) {
       .join(" · ");
   }
 
+  if (entry.target === "imports") return `${changes.entidade || "readings"} · ${changes.status || "—"} · ${changes.importados ?? 0} importados`;
   const label = changes.nome || changes.titulo || changes.email;
   return label ? String(label) : "";
 }

@@ -17,7 +17,10 @@ final class CatalogCompleteness
         'unidade' => 'Unidade de medida', 'localizacao' => 'Localização', 'id_maquina' => 'Máquina vinculada',
     ];
 
-    /** @param array<string,mixed> $row @return list<string> */
+    /**
+     * @param array<string,mixed> $row
+     * @return list<string>
+     */
     public static function missing(string $kind, array $row): array
     {
         $fields = $kind === 'machines' ? self::MACHINE : self::SENSOR;

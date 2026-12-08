@@ -1,6 +1,7 @@
 from app.activity import run_assets
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, filedialog
+from app.catalog_export import export_catalog, SCENARIOS
 from queue import Queue, Empty
 from threading import Thread
 from app.generator import list_companies, CommitUncertain
@@ -32,7 +33,12 @@ class AssetsWindow(tk.Toplevel):
         self.text=tk.Text(f,wrap='word',bg='#1e2938',fg='#e5e7eb',font=('Consolas',10),state='disabled',height=10); self.text.grid(row=8,columnspan=2,sticky='nsew',pady=8)
         scroll=ttk.Scrollbar(f,command=self.text.yview); scroll.grid(row=8,column=2,sticky='ns'); self.text.configure(yscrollcommand=scroll.set)
         b=ttk.Frame(f); b.grid(row=9,columnspan=3,sticky='ew'); self.preview_button=ttk.Button(b,text='Pré-visualizar (sem gravar)',command=self.preview); self.preview_button.pack(side='left'); self.save_button=ttk.Button(b,text='Confirmar e gravar',command=self.save,state='disabled'); self.save_button.pack(side='left',padx=8)
-        self.status=tk.StringVar(); ttk.Label(f,textvariable=self.status,wraplength=760).grid(row=10,columnspan=3,sticky='w',pady=5)
+        export_bar=ttk.Frame(f); export_bar.grid(row=10,columnspan=3,sticky='ew',pady=6)
+        self.export_kind=tk.StringVar(value='machines'); self.export_scenario=tk.StringVar(value='minimal')
+        ttk.Combobox(export_bar,textvariable=self.export_kind,values=('machines','sensors'),state='readonly',width=12).pack(side='left')
+        ttk.Combobox(export_bar,textvariable=self.export_scenario,values=SCENARIOS,state='readonly',width=12).pack(side='left',padx=5)
+        self.export_button=ttk.Button(export_bar,text='Exportar cadastro CSV/XLSX',command=self.export,state='disabled'); self.export_button.pack(side='left')
+        self.status=tk.StringVar(); ttk.Label(f,textvariable=self.status,wraplength=760).grid(row=11,columnspan=3,sticky='w',pady=5)
         for v in (self.company,self.destination,self.kind,self.amount,*self.counts.values()): v.trace_add('write',self.invalidate)
         self.after(100,self.poll); self.load()
 
@@ -54,6 +60,7 @@ class AssetsWindow(tk.Toplevel):
         self.kind_box.configure(state='readonly' if not self.busy and new else 'disabled'); self.amount_box.configure(state='normal' if not self.busy and new else 'disabled')
         self.preview_button.configure(state='normal' if not self.busy and self.company.get() in self.companies else 'disabled')
         self.save_button.configure(state='normal' if not self.busy and self.plan is not None else 'disabled')
+        self.export_button.configure(state='normal' if not self.busy and self.plan is not None else 'disabled')
 
     def task(self,kind,fn):
         self.busy=True; self.controls()
@@ -81,6 +88,16 @@ class AssetsWindow(tk.Toplevel):
             _,unit,lo,hi=PROFILES[s.kind]; target=f'ID {s.target}' if p.existing is not None else f'nova {s.target+1}'
             lines.append(f'{target} | {s.name} | {s.kind} | {lo}–{hi} {unit} | offline')
         self.preview_text='\n'.join(lines); self.write(self.preview_text); self.status.set('Revise a prévia. Limites ilustrativos, não especificações técnicas.'); self.controls()
+
+    def export(self):
+        if self.busy or self.plan is None: return
+        path=filedialog.asksaveasfilename(parent=self,defaultextension='.csv',filetypes=[('CSV','*.csv'),('Excel XLSX','*.xlsx')])
+        if not path: return
+        try:
+            n=export_catalog(self.plan,self.export_kind.get(),path,self.export_scenario.get())
+            self.status.set(f'{n} registros exportados sem gravar. Importe máquinas antes dos sensores na mesma organização.')
+        except (ValueError,OSError,ImportError) as exc:
+            messagebox.showerror('Exportação não concluída',str(exc),parent=self)
 
     def save(self):
         p=self.plan

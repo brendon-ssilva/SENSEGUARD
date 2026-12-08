@@ -1,0 +1,3 @@
+Nome;Tipo;Limite mínimo;Limite máximo;Número de série da máquina
+TMP-001;temperatura;20;85;SG-CAD-001
+VIB-001;vibracao;0;7;SG-CAD-002

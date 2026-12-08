@@ -2,7 +2,7 @@
 
 ## Escopo e decisões
 
-A migração 009 já preparava dados.origem, id_importacao, recebido_em, anulada_em e id_usuario. A migração 012 completa o rastreamento com a tabela importacao (metadados do lote, não uma cópia das medições). Reutilizamos ReadingRepository, SensorRepository, SensorStatusRules, Validator, Database::transaction, autenticação, CSRF, roteador e AuditLog. O domínio importado é o histórico de sensores já cadastrados. Não importamos contas, credenciais, organizações, máquinas, sensores ou ordens de serviço nesta entrega: esses recursos têm CRUD próprio e regras de autorização diferentes. Não há alteração na autenticação por token dos dispositivos. Não há filas, serviços externos ou frontend novo; o painel existente consulta o histórico e o snapshot operacional.
+A migração 009 já preparava dados.origem, id_importacao, recebido_em, anulada_em e id_usuario. A migração 012 completa o rastreamento com a tabela importacao (metadados do lote, não uma cópia das medições). Reutilizamos ReadingRepository, SensorRepository, SensorStatusRules, Validator, Database::transaction, autenticação, CSRF, roteador e AuditLog. O contrato original é de leituras históricas. A extensão para máquinas e sensores usa as mesmas rotas e está documentada em [IMPORTACAO_CADASTROS.md](IMPORTACAO_CADASTROS.md). Contas, credenciais, organizações e ordens de serviço continuam fora do escopo. Não há alteração na autenticação por token dos dispositivos. Não há filas ou serviços externos. O painel inclui a central Importação e pendências e continua consultando histórico e snapshot operacional.
 
 | Formato | Decisão | Motivo |
 |---|---|---|
@@ -177,4 +177,4 @@ O gerador preserva a prévia e gravação direta anteriores. A nova exportação
 
 ## Limitações e próximos passos
 
-Sem importação em massa de cadastros, UI web, desfazimento de lotes, filtros/listagem de lotes, suporte a XLSX com várias abas ou arquivos além dos limites. A deduplicação é da API; não foi imposta unicidade global que alteraria o protocolo de dispositivos. Teste carga e memória em homologação antes de aumentar os limites. Pode-se adicionar uma tela de importação e políticas de retenção, e avaliar reversão auditada e idempotência global futuramente.
+Sem importação em massa de usuários/ordens, desfazimento de lotes, filtros/listagem de lotes, suporte a XLSX com várias abas ou arquivos além dos limites. A deduplicação é da API; não foi imposta unicidade global que alteraria o protocolo de dispositivos. Teste carga e memória em homologação antes de aumentar os limites. Pode-se adicionar políticas de retenção, e avaliar reversão auditada e idempotência global futuramente.
