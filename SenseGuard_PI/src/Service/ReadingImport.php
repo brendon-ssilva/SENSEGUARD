@@ -18,9 +18,9 @@ final class ReadingImport
     {
     }
 
-    public function process(array $rows, bool $validateOnly): array
+    public function process(array $rows, bool $validateOnly, string $format = 'csv'): array
     {
-        return Database::transaction($this->pdo, function () use ($rows, $validateOnly): array {
+        return Database::transaction($this->pdo, function () use ($rows, $validateOnly, $format): array {
             $ids = [];
             foreach ($rows as $row) {
                 if ($row['data'] !== null) {
@@ -74,7 +74,7 @@ final class ReadingImport
             $result = [
                 'success' => $ok,
                 'status' => $validateOnly ? ($ok ? 'validado' : 'invalido') : ($ok ? 'concluido' : 'rejeitado'),
-                'importacao_id' => null, 'formato' => 'csv',
+                'importacao_id' => null, 'formato' => $format,
                 'total_registros' => count($rows), 'registros_validos' => count($valid),
                 'registros_importados' => !$validateOnly && $ok ? count($valid) : 0,
                 'registros_rejeitados' => $rejected, 'registros_duplicados' => $duplicates,
