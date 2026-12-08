@@ -1,0 +1,60 @@
+name: SenseGuard - importacao e regressao
+on:
+  push:
+    branches: [feat/api-importacao-dados]
+  pull_request:
+    branches: [feat/melhorias-sistema]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: local-ci-only
+          MARIADB_DATABASE: senseguard_import_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    env:
+      SG_IMPORT_TEST_PASSWORD: local-ci-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, mbstring, fileinfo, zip, dom
+          coverage: none
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: PHP sintaxe e testes
+        working-directory: SenseGuard_PI
+        run: |
+          find src public bin tests -name '*.php' -print0 | xargs -0 -n1 php -l
+          php tests/run.php
+      - name: Testes JS
+        working-directory: SenseGuard_PI
+        run: npm test
+      - name: Gerador e regressao Python
+        working-directory: SenseGuard-Data-Generator
+        run: |
+          python -m pip install -r requirements.txt
+          python -m unittest discover -s tests -v
+      - name: Banco descartavel e API HTTP
+        working-directory: SenseGuard_PI
+        run: |
+          php -r '$c=["db"=>["host"=>"127.0.0.1","port"=>3306,"name"=>"senseguard_import_ci","user"=>"root","pass"=>getenv("SG_IMPORT_TEST_PASSWORD")],"app"=>["env"=>"development"]]; file_put_contents("config/config.local.php","<?php return ".var_export($c,true).";");'
+          php bin/migrate.php
+          php -S 127.0.0.1:8765 -t public > /tmp/senseguard-import-http.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true; rm -f config/config.local.php' EXIT
+          for n in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/index.php >/dev/null && break; sleep 1; done
+          python tests/integration/import_http.py
