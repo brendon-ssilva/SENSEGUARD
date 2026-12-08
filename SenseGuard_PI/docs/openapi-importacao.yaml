@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: SenseGuard - Importação de leituras
+  title: SenseGuard - Importação de cadastros e leituras
   version: 1.0.0
   description: Contrato complementar da API existente. Sessão e perfil admin/supervisor. Consulte API_IMPORTACAO.md.
 servers:
@@ -139,6 +139,19 @@ components:
           type: array
           items:
             type: string
+        obrigatorios:
+          type: array
+          items:
+            type: string
+        rotulos:
+          description: Mapeamento de rótulos em português; vazio para leituras.
+          oneOf:
+            - type: object
+              additionalProperties:
+                type: string
+            - type: array
+              items:
+                type: string
         max_bytes:
           type: integer
         max_registros:

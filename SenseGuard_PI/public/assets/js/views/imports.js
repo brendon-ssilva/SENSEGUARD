@@ -8,11 +8,6 @@ import { machineActions } from "./machines.js";
 import { sensorActions } from "./sensors.js";
 
 const TYPES = { machines: "Máquinas", sensors: "Sensores", readings: "Leituras históricas" };
-const model = {
-  machines: ["name","serialNumber","model","manufacturer","location","department","status","installDate","lastMaintenance","nextMaintenance"],
-  sensors: ["name","type","unit","location","minThreshold","maxThreshold","machineId","machineSerial"],
-  readings: ["sensorId","value","readAt"],
-};
 let kind = "machines";
 let file = null;
 let result = null;
@@ -111,10 +106,13 @@ export const importActions = {
     if (value === "machines" && state.machines.some((m) => m.id === id)) machineActions["machines.openEdit"]({id});
     if (value === "sensors" && state.sensors.some((s) => s.id === id)) sensorActions["sensors.openEdit"]({id});
   },
-  "imports.template"() {
+  async "imports.template"() {
     if (!canWrite()) return;
-    const url = URL.createObjectURL(new Blob(["\uFEFF" + model[kind].join(";") + "\r\n"], {type:"text/csv;charset=utf-8"}));
-    const a = document.createElement("a"); a.href = url; a.download = "senseguard-" + kind + ".csv"; a.click();
+    const selected = kind;
+    const contract = await apiFetch("api.php?entity=imports-formats&tipo="+encodeURIComponent(selected));
+    const header = contract.cabecalho.map((key) => contract.rotulos?.[key] || key);
+    const url = URL.createObjectURL(new Blob(["\uFEFF" + header.join(";") + "\r\n"], {type:"text/csv;charset=utf-8"}));
+    const a = document.createElement("a"); a.href = url; a.download = "senseguard-" + selected + ".csv"; a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
 };

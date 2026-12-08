@@ -60,7 +60,11 @@ final class CatalogFields
         return $out;
     }
 
-    /** @param list<string> $header @param list<string|null> $cells @return array<string,mixed> */
+    /**
+     * @param list<string> $header
+     * @param list<string|null> $cells
+     * @return array<string,mixed>
+     */
     public static function normalize(string $kind, array $header, array $cells): array
     {
         $input = [];
