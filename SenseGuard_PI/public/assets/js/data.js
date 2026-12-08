@@ -48,7 +48,7 @@ export function startMonitoring() {
   started = true;
   let delay = 10000;
   let lastSuccess = null;
-  const relevant = new Set(["dashboard", "machines", "sensors", "orders"]);
+  const relevant = new Set(["dashboard", "machines", "sensors", "orders", "imports"]);
   const indicator = document.getElementById("monitoring_status");
   function show(text) {
     if (indicator && indicator.textContent !== text) indicator.textContent = text;

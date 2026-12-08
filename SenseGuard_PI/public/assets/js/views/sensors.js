@@ -14,6 +14,7 @@ import { metaOptions } from "../state.js";
 
 const FILTERS = [
   ["all", "Todos"],
+  ["pending", "Cadastro pendente"],
   ["online", "Online"],
   ["alerta", "Alerta"],
   ["offline", "Offline"],
@@ -38,7 +39,7 @@ function sensorRow(sensor) {
       : `<div class="reading-progress-container"><div class="reading-progress-track"><div class="reading-progress-fill tone-${tone}" style="width:${pct}%"></div></div><span class="reading-progress-value">${h(sensor.currentValue)}</span></div>`;
 
   return `<tr>
-    <td><span class="font-mono-style sensor-name">${h(sensor.name)}</span></td>
+    <td><span class="font-mono-style sensor-name">${h(sensor.name)}</span>${sensor.missingFields?.length ? `<div class="catalog-warning"><strong>Cadastro incompleto</strong><div>${h(sensor.missingFields.join(" · "))}</div></div>` : ""}</td>
     <td>${badge(SENSOR_TYPE_CLS[sensor.type] || "muted", SENSOR_TYPE_LABELS[sensor.type] || sensor.type)}</td>
     <td>${reading}</td>
     <td class="table-cell-mono">${h(sensor.minThreshold)}–${h(sensor.maxThreshold)} ${h(sensor.unit)}</td>
@@ -55,9 +56,9 @@ export function renderSensors() {
   const filtered = sensors.filter(
     (s) =>
       ((s.name || "").toLowerCase().includes(q) || (s.location || "").toLowerCase().includes(q)) &&
-      (sensorFilter === "all" || s.status === sensorFilter),
+      (sensorFilter === "all" || (sensorFilter === "pending" ? s.missingFields?.length > 0 : s.status === sensorFilter)),
   );
-  const count = (value) => (value === "all" ? sensors.length : sensors.filter((s) => s.status === value).length);
+  const count = (value) => (value === "all" ? sensors.length : sensors.filter((s) => value === "pending" ? s.missingFields?.length > 0 : s.status === value).length);
 
   return `<div class="view-wrapper">
     <div class="section-page-header">

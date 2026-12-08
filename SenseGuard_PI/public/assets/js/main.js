@@ -11,6 +11,7 @@ import { $, h } from "./utils/dom.js";
 import { renderDashboard } from "./views/dashboard.js";
 import { renderMachines, machineActions, machineInputs } from "./views/machines.js";
 import { renderSensors, sensorActions, sensorInputs } from "./views/sensors.js";
+import { renderImports, importActions } from "./views/imports.js";
 import { renderReadings } from "./views/readings.js";
 import { renderOrders, orderActions, orderInputs } from "./views/orders.js";
 import { renderUsers, userActions, userInputs } from "./views/users.js";
@@ -23,6 +24,7 @@ registerView("dashboard", renderDashboard);
 registerView("machines", renderMachines);
 registerView("sensors", renderSensors);
 registerView("readings", renderReadings);
+registerView("imports", renderImports);
 registerView("orders", renderOrders);
 registerView("users", renderUsers);
 registerView("audit", renderAudit);
@@ -31,6 +33,7 @@ registerView("settings", renderSettings);
 registerActions({
   ...navActions,
   ...machineActions,
+  ...importActions,
   ...sensorActions,
   ...orderActions,
   ...userActions,

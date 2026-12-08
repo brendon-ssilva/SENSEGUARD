@@ -330,3 +330,14 @@ td {
 .toast.success { border-color: var(--emerald-bdr); }
 .toast.error { border-color: var(--crimson-bdr); }
 .toast.info { border-color: var(--blue-bdr); }
+
+/* Pendências cadastrais, distintas de alarmes operacionais. */
+.catalog-warning { border: 1px solid var(--amber); border-radius: 8px; padding: 8px 10px; margin: 8px 0; color: var(--amber); font-size: .82rem; overflow-wrap: anywhere; }
+.catalog-import-controls { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
+.catalog-import-controls .form-field-group { flex: 1 1 220px; }
+.catalog-import-actions, .catalog-import-summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.catalog-import-summary span { padding: 8px; border: 1px solid var(--amber); border-radius: 6px; }
+.catalog-import-list { max-height: 360px; overflow: auto; }
+.catalog-import-list li { margin: 5px 0; overflow-wrap: anywhere; }
+.catalog-pending-table { margin-top: 18px; }
+.catalog-import-status { margin-top: 8px; overflow-wrap: anywhere; }

@@ -1,5 +1,5 @@
 /* Casca do painel: menu lateral, barra superior e navegação entre views. */
-import { state, isAdmin } from "./state.js";
+import { state, isAdmin, canWrite } from "./state.js";
 import { h, $ } from "./utils/dom.js";
 import { I } from "./ui/icons.js";
 import { NAV_ITEMS, VIEW_LABEL } from "./constants.js";
@@ -12,17 +12,19 @@ function counters() {
   const criticalOrders = state.orders.filter(
     (o) => o.priority === "critica" && (o.status === "aberta" || o.status === "em_andamento"),
   ).length;
-  return { alertCount, criticalOrders };
+  const pending = [...state.machines, ...state.sensors].filter((r) => r.missingFields?.length).length;
+  return { alertCount, criticalOrders, pending };
 }
 
 export function renderNav() {
-  const { alertCount, criticalOrders } = counters();
-  const items = NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin());
+  const { alertCount, criticalOrders, pending } = counters();
+  const items = NAV_ITEMS.filter((item) => (!item.adminOnly || isAdmin()) && (!item.writeOnly || canWrite()));
 
   $("navigation_menu").innerHTML = items
     .map((item) => {
       let badge = "";
       if (item.id === "sensors" && alertCount > 0) badge = `<span class="nav-badge amber">${alertCount}</span>`;
+      if (item.id === "imports" && pending > 0) badge = `<span class="nav-badge amber">${pending}</span>`;
       if (item.id === "orders" && criticalOrders > 0) badge = `<span class="nav-badge crimson">${criticalOrders}</span>`;
       const active = state.view === item.id ? " active" : "";
       return `<button class="nav-button${active}" data-action="nav.go" data-view="${h(item.id)}">${I[item.icon]}${h(item.label)}${badge}</button>`;
@@ -33,7 +35,7 @@ export function renderNav() {
 }
 
 export function renderTopbar() {
-  const { alertCount, criticalOrders } = counters();
+  const { alertCount, criticalOrders, pending } = counters();
   const date = new Date().toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
 
   let chips = "";
@@ -42,6 +44,10 @@ export function renderTopbar() {
   }
   if (criticalOrders > 0) {
     chips += `<button class="alert-chip crimson" data-action="nav.go" data-view="orders">${I.alert}&nbsp;${criticalOrders} OS crítica${criticalOrders > 1 ? "s" : ""}</button>`;
+  }
+
+  if (canWrite() && pending > 0) {
+    chips += `<button class="alert-chip amber" data-action="nav.go" data-view="imports">${I.clipboard}&nbsp;${pending} cadastros pendentes</button>`;
   }
 
   $("topbar_header").innerHTML = `
@@ -53,6 +59,7 @@ export const navActions = {
   async "nav.go"({ view }) {
     const target = VIEW_LABEL[view] ? view : "dashboard";
     if ((target === "users" || target === "audit") && !isAdmin()) return;
+    if (target === "imports" && !canWrite()) return;
 
     state.view = target;
     state.deleteId = null;

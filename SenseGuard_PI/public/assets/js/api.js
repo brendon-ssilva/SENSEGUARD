@@ -4,11 +4,12 @@
  */
 
 export class ApiError extends Error {
-  constructor(message, { status = 0, field = null } = {}) {
+  constructor(message, { status = 0, field = null, payload = null } = {}) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.field = field;
+    this.payload = payload;
   }
 }
 
@@ -29,7 +30,7 @@ export async function apiFetch(url, options = {}) {
   headers.set("Accept", "application/json");
 
   let body = options.body;
-  if (body !== undefined && body !== null) {
+  if (body !== undefined && body !== null && !(body instanceof FormData)) {
     if (typeof body !== "string") body = JSON.stringify(body);
     if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   }
@@ -62,6 +63,7 @@ export async function apiFetch(url, options = {}) {
     const message = data && typeof data === "object" ? data.error || data.message : null;
     throw new ApiError(message || `A operação falhou (HTTP ${response.status}).`, {
       status: response.status,
+      payload: data,
       field: data && typeof data === "object" ? data.field || null : null,
     });
   }

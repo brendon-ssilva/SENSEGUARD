@@ -14,6 +14,7 @@ import { MACHINE_STATUS, SENSOR_STATUS, SENSOR_TYPE_LABELS } from "../constants.
 
 const FILTERS = [
   ["all", "Todas"],
+  ["pending", "Cadastro pendente"],
   ["operando", "Operando"],
   ["alerta", "Alerta"],
   ["critico", "Crítico"],
@@ -80,6 +81,7 @@ function machineCard(machine) {
       </div>
       ${alerting ? `<div class="machine-alert-icon">${alertIcon}</div>` : ""}
     </div>
+    ${machine.missingFields?.length ? `<div class="catalog-warning" role="status"><strong>Cadastro incompleto</strong><div>${h(machine.missingFields.join(" · "))}</div></div>` : ""}
     <div class="machine-card-details">
       ${machine.serialNumber ? `<div class="details-row"><span class="details-label">Nº de série</span><span class="details-value font-mono-style">${h(machine.serialNumber)}</span></div>` : ""}
       <div class="details-row"><span class="details-label">Localização</span><span class="details-value">${h(machine.location)}</span></div>
@@ -107,7 +109,7 @@ export function renderMachines() {
   const { machines, machineFilter, machineQuery } = state;
   const source = machineQuery.trim() ? (searchResults ?? []).map(result => machines.find(m => m.id === result.id) || result) : machines;
   const filtered = source.filter(
-    (m) => machineFilter === "all" || m.status === machineFilter,
+    (m) => machineFilter === "all" || (machineFilter === "pending" ? m.missingFields?.length > 0 : m.status === machineFilter),
   );
 
   const content = machineQuery.trim() && searchLoading
