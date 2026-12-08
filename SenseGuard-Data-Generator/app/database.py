@@ -11,6 +11,7 @@ REQUIRED = {
     'dados': 'id_medida tipo_medida valor data_hora id_maquina id_sensor id_corporacao origem id_importacao recebido_em anulada_em id_usuario',
     'ordem_servico': 'id_os codigo_os titulo descricao tipo prioridade status horas_estimadas data_prevista data_abertura data_encerramento id_maquina id_responsavel id_criador id_corporacao',
     'migracao': 'versao executada_em',
+    'importacao': 'id_importacao id_corporacao id_usuario resultado criado_em',
     'token_dispositivo': 'id_token id_corporacao nome token_hash ativo criado_em ultimo_uso permissoes ips_permitidos revogado_em',
 }
 MIGRATIONS = {
@@ -19,6 +20,7 @@ MIGRATIONS = {
     '005_dados_maquina_opcional', '006_restricoes_de_dominio',
     '007_serial_unico_por_corporacao', '008_views_relatorios',
     '009_dados_origem_e_rastreio', '010_token_permissoes_e_ips',
+    '011_seguranca_conta', '012_importacao_leituras',
 }
 VIEWS = {'vw_sg_indicadores', 'vw_sg_maquinas_sensores', 'vw_sg_ordens_detalhadas'}
 COUNT_TABLES = ('corporacao', 'usuario', 'maquina', 'sensor', 'dados', 'ordem_servico')
