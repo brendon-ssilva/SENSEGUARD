@@ -10,6 +10,7 @@ use SenseGuard\Controller\CorporationController;
 use SenseGuard\Controller\DeviceIngestController;
 use SenseGuard\Controller\IntegrationSensorController;
 use SenseGuard\Controller\MachineController;
+use SenseGuard\Controller\ImportController;
 use SenseGuard\Controller\OrderController;
 use SenseGuard\Controller\ProfileController;
 use SenseGuard\Controller\ReadingController;
@@ -95,6 +96,11 @@ final class ApiHandler
         $router->add('readings', 'GET', static fn (Request $r): Response => $make(ReadingController::class)->history($r));
 
         $router->add('readings-query', 'POST', static fn (Request $r): Response => $make(ReadingController::class)->search($r));
+
+        $router->add('imports', 'POST', static fn (Request $r): Response => $make(ImportController::class)->store($r));
+        $router->add('imports', 'GET', static fn (Request $r): Response => $make(ImportController::class)->show($r));
+        $router->add('imports-validate', 'POST', static fn (Request $r): Response => $make(ImportController::class)->store($r, true));
+        $router->add('imports-formats', 'GET', static fn (Request $r): Response => $make(ImportController::class)->formats($r));
 
         // Snapshot operacional sem dados pessoais, usado pela atualização periódica.
         $router->add('monitoring', 'GET', static fn (Request $r): Response => Response::json([

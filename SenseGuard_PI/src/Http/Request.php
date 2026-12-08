@@ -16,13 +16,44 @@ final class Request
         private array $query = [],
         private array $server = [],
         private ?string $body = null,
+        private array $files = [],
     ) {
         $this->method = strtoupper($method);
     }
 
     public static function fromGlobals(): self
     {
-        return new self((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $_GET, $_SERVER);
+        return new self((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $_GET, $_SERVER, null, $_FILES);
+    }
+
+    /** Valida o upload HTTP real; nunca aceita caminhos fornecidos pelo cliente. */
+    public function uploadedFile(string $key, int $maxBytes): array
+    {
+        $type = strtolower(trim(explode(';', (string) ($this->server['CONTENT_TYPE'] ?? ''))[0]));
+        if ($type !== 'multipart/form-data') {
+            throw new ApiException(415, 'Envie multipart/form-data.');
+        }
+        if ((int) ($this->server['CONTENT_LENGTH'] ?? 0) > $maxBytes + 65536) {
+            throw new ApiException(413, 'Requisição muito grande.');
+        }
+        $file = $this->files[$key] ?? null;
+        if (count($this->files) !== 1 || !is_array($file) || !is_int($file['error'] ?? null)) {
+            throw new ApiException(400, 'Envie um único arquivo no campo arquivo.', $key);
+        }
+        if (in_array($file['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
+            throw new ApiException(413, 'Arquivo muito grande.', $key);
+        }
+        if ($file['error'] !== UPLOAD_ERR_OK || !is_string($file['tmp_name'] ?? null) || !is_string($file['name'] ?? null) || !is_uploaded_file($file['tmp_name'])) {
+            throw new ApiException(400, 'Upload incompleto ou inválido.', $key);
+        }
+        $size = filesize($file['tmp_name']);
+        if ($size === false || $size === 0) {
+            throw new ApiException(422, 'Arquivo vazio.', $key);
+        }
+        if ($size > $maxBytes) {
+            throw new ApiException(413, 'Arquivo muito grande.', $key);
+        }
+        return $file;
     }
 
     public function method(): string

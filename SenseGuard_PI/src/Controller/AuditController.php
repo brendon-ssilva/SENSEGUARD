@@ -11,7 +11,7 @@ use SenseGuard\Http\Response;
 /** Consulta à trilha de auditoria (somente administradores). */
 final class AuditController extends ApiController
 {
-    private const TARGETS = ['machines', 'sensors', 'orders', 'users', 'me', 'auth'];
+    private const TARGETS = ['machines', 'sensors', 'orders', 'users', 'me', 'auth', 'imports'];
 
     public function index(Request $request): Response
     {
