@@ -32,11 +32,20 @@ final class ReadingImport
             $lookup = $this->pdo->prepare(
                 'SELECT id_sensor, tipo, id_maquina, min_limite, max_limite, ultima_leitura FROM sensor WHERE id_sensor = ? AND id_corporacao = ? FOR UPDATE'
             );
+            $latestHistory = $this->pdo->prepare('SELECT data_hora FROM dados WHERE id_sensor = ? AND id_corporacao = ? AND anulada_em IS NULL ORDER BY data_hora DESC, id_medida DESC LIMIT 1 FOR UPDATE');
             $sensors = [];
             foreach ($ids as $id) {
                 $lookup->execute([$id, $this->corporationId]);
                 $sensors[$id] = $lookup->fetch();
                 $lookup->closeCursor();
+                if ($sensors[$id]) {
+                    $latestHistory->execute([$id, $this->corporationId]);
+                    $at = $latestHistory->fetchColumn();
+                    $latestHistory->closeCursor();
+                    if ($at !== false && ($sensors[$id]['ultima_leitura'] === null || $at > $sensors[$id]['ultima_leitura'])) {
+                        $sensors[$id]['ultima_leitura'] = $at;
+                    }
+                }
             }
             // As importações concorrentes do mesmo sensor são serializadas pelo lock.
             $exists = $this->pdo->prepare('SELECT id_medida FROM dados WHERE id_sensor = ? AND id_corporacao = ? AND data_hora = ? LIMIT 1 FOR UPDATE');

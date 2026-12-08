@@ -28,6 +28,10 @@ final class Config
             // 0 desativa. Acima de 0, sensores sem leitura há N minutos aparecem como offline.
             'sensor_offline_after_minutes' => 0,
         ],
+        'import' => [
+            'max_bytes' => 2097152,
+            'max_rows' => 5000,
+        ],
         'security' => [
             'login_window_seconds' => 900,
             'login_max_per_email' => 5,

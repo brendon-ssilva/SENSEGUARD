@@ -23,6 +23,10 @@ return [
         'sensor_offline_after_minutes' => 0, // 0 = desativado; ex.: 15 marca sensores sem leitura como offline
     ],
 
+    'import' => [
+        'max_bytes' => 2097152, // 2 MiB; teto de 10 MiB
+        'max_rows' => 5000,     // teto de 5000 registros por lote
+    ],
     'security' => [
         'login_window_seconds' => 900,
         'login_max_per_email' => 5,

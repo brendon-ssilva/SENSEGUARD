@@ -5,7 +5,7 @@ Base: `public/api.php`. Respostas em JSON (UTF-8). Autenticação por sessão (c
 ## Convenções
 
 - **Recurso:** `?entity=<nome>`; item: `&id=<n>`. Listas aceitam `limit` (1–1000) e `offset`.
-- **Escrita (POST/PUT/DELETE):** corpo `application/json` e cabeçalho `X-CSRF-Token` (o painel lê o token da tag `<meta name="csrf-token">`).
+- **Escrita (POST/PUT/DELETE):** corpo `application/json` (exceto imports/imports-validate, que recebem multipart/form-data) e cabeçalho `X-CSRF-Token` (o painel lê o token da tag `<meta name="csrf-token">`).
 - **Erros:** `{"success": false, "error": "mensagem", "field": "campo?"}` com o status HTTP adequado (400 requisição inválida, 401 sem sessão, 403 sem permissão, 404, 409 conflito, 422 validação, 429 muitas tentativas).
 - **Ids** são sempre strings numéricas nas respostas.
 
@@ -148,3 +148,7 @@ Resposta 200 (exemplo fictício):
 ```
 
 rows tem até 50 itens; sensor/machine podem ser null. value é string decimal. A consulta ignora medições anuladas e usa a organização da sessão. hasNext indica disponibilidade de outra página dentro do teto; limitReached indica que é preciso refinar os filtros. O GET de histórico por sensor e o POST de ingestão em readings não foram alterados.
+
+## Importações de arquivos
+
+Consulte [API de importação](API_IMPORTACAO.md) para formatos, exemplos, segurança e contrato de imports, imports-validate e imports-formats. Os lotes pertencem à organização da sessão. O filtro de auditoria target=imports está disponível aos administradores.

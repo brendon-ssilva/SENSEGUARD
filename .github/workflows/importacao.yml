@@ -58,3 +58,31 @@ jobs:
           trap 'kill $! 2>/dev/null || true; rm -f config/config.local.php' EXIT
           for n in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/index.php >/dev/null && break; sleep 1; done
           python tests/integration/import_http.py
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, pdo_mysql, fileinfo, zip, dom
+          tools: composer
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Analise PHP
+        working-directory: SenseGuard_PI
+        run: |
+          composer install --no-interaction --prefer-dist
+          composer analyse
+      - name: Estilo PHP
+        if: always()
+        working-directory: SenseGuard_PI
+        run: composer cs
+      - name: ESLint
+        if: always()
+        working-directory: SenseGuard_PI
+        run: |
+          npm install --ignore-scripts
+          npm run lint

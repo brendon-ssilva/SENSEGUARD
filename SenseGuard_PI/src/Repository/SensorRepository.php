@@ -36,12 +36,12 @@ final class SensorRepository extends TenantRepository
         return $stmt->fetchAll();
     }
 
-    /** Atualiza a leitura atual, o status derivado e o instante da última leitura. */
+    /** Atualiza a leitura atual somente quando não é anterior ao estado persistido. */
     public function applyReading(int $sensorId, float $value, string $status, string $readAt): void
     {
         $stmt = $this->pdo->prepare(
-            'UPDATE sensor SET valor_atual = ?, status = ?, ultima_leitura = ? WHERE id_sensor = ? AND id_corporacao = ?'
+            'UPDATE sensor SET valor_atual = ?, status = ?, ultima_leitura = ? WHERE id_sensor = ? AND id_corporacao = ? AND (ultima_leitura IS NULL OR ultima_leitura <= ?)'
         );
-        $stmt->execute([$value, $status, $readAt, $sensorId, $this->corporationId]);
+        $stmt->execute([$value, $status, $readAt, $sensorId, $this->corporationId, $readAt]);
     }
 }

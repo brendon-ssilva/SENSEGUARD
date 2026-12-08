@@ -157,3 +157,7 @@ Consulte [melhorias.txt](melhorias.txt) e [SEGURANCA_MONITORAMENTO.md](docs/SEGU
 
 ### Notificações reais no ambiente local
 Após PREPARAR_TESTE.bat, execute CONFIGURAR_NOTIFICACOES.bat para testar e ativar Brevo com SMS simulado. Veja [SEGURANCA_MONITORAMENTO.md](docs/SEGURANCA_MONITORAMENTO.md).
+
+## API de importação de leituras
+
+Importação transacional de leituras históricas CSV e XLSX, com pré-validação, autorização por sessão/CSRF, isolamento por organização e rastreabilidade em dados.id_importacao. Execute a migração 012 em homologação após backup: php bin/migrate.php. Para XLSX, habilite zip e dom; para uploads, fileinfo. Consulte [documentação, exemplos e testes](docs/API_IMPORTACAO.md) e [OpenAPI](docs/openapi-importacao.yaml). O [gerador de dados](../SenseGuard-Data-Generator/README.md) exporta lotes compatíveis. Não há tela de importação no painel nesta versão; a API pode ser consumida por clientes HTTP autenticados.

@@ -138,7 +138,7 @@ final class XlsxReadingParser
         }
         // Solicita no máximo o tamanho declarado + 1; nunca extrai ZIP em disco.
         $raw = $zip->getFromName($name, $stat['size'] + 1);
-        if ($raw === false || strlen($raw) !== $stat['size'] || preg_match('//u', $raw) !== 1
+        if ($raw === false || $raw === '' || strlen($raw) !== $stat['size'] || preg_match('//u', $raw) !== 1
             || str_contains($raw, "\0") || preg_match('/<!\s*(?:DOCTYPE|ENTITY)/i', $raw)
             || preg_match('/<\?xml[^?]*encoding\s*=\s*["\'](?!utf-8["\'])/i', $raw)) {
             self::invalid('XML interno inválido; DTDs e entidades não são aceitos.');

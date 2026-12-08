@@ -1,0 +1,193 @@
+openapi: 3.0.3
+info:
+  title: SenseGuard - Importação de leituras
+  version: 1.0.0
+  description: Contrato complementar da API existente. Sessão e perfil admin/supervisor. Consulte API_IMPORTACAO.md.
+servers:
+  - url: ../public
+paths:
+  /api.php:
+    get:
+      summary: Consulta formatos ou resultado de lote
+      security:
+        - session: []
+      parameters:
+        - name: entity
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [imports-formats, imports]
+        - name: id
+          in: query
+          description: Obrigatório para entity=imports.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Catálogo ou resultado
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/Formats'
+                  - $ref: '#/components/schemas/Result'
+        '400':
+          description: Identificador inválido
+        '401':
+          description: Sessão ausente
+        '403':
+          description: Perfil sem permissão
+        '404':
+          description: Lote não encontrado
+        '500':
+          description: Erro interno
+    post:
+      summary: Valida ou importa CSV/XLSX
+      security:
+        - session: []
+          csrf: []
+      parameters:
+        - name: entity
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [imports, imports-validate]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [arquivo]
+              properties:
+                arquivo:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Pré-validação válida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '201':
+          description: Lote importado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          description: Upload inválido
+        '401':
+          description: Sessão ausente
+        '403':
+          description: Perfil ou CSRF inválido
+        '409':
+          description: Conflito no banco
+        '413':
+          description: Limite excedido
+        '415':
+          description: Formato indisponível ou conteúdo incompatível
+        '422':
+          description: Arquivo ou lote inválido
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/Result'
+                  - $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: SENSEGUARDSESSID
+    csrf:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+  schemas:
+    Formats:
+      type: object
+      properties:
+        formatos:
+          type: array
+          items:
+            type: string
+            enum: [csv, xlsx]
+        entidade:
+          type: string
+          enum: [readings]
+        cabecalho:
+          type: array
+          items:
+            type: string
+        max_bytes:
+          type: integer
+        max_registros:
+          type: integer
+    Error:
+      type: object
+      required: [success, error]
+      properties:
+        success:
+          type: boolean
+        error:
+          type: string
+        field:
+          type: string
+    RowError:
+      type: object
+      required: [linha, campo, codigo, mensagem]
+      properties:
+        linha:
+          type: integer
+        campo:
+          type: string
+        codigo:
+          type: string
+          enum: [INVALID_VALUE, DUPLICATE, UNKNOWN_SENSOR]
+        mensagem:
+          type: string
+    Result:
+      type: object
+      required: [success, status, importacao_id, formato, total_registros, registros_validos, registros_importados, registros_rejeitados, registros_duplicados, registros_validos_nao_importados, erros, erros_truncados]
+      properties:
+        success:
+          type: boolean
+        status:
+          type: string
+          enum: [validado, invalido, concluido, rejeitado]
+        importacao_id:
+          type: string
+          nullable: true
+        formato:
+          type: string
+          enum: [csv, xlsx]
+        total_registros:
+          type: integer
+        registros_validos:
+          type: integer
+        registros_importados:
+          type: integer
+        registros_rejeitados:
+          type: integer
+        registros_duplicados:
+          type: integer
+        registros_validos_nao_importados:
+          type: integer
+        erros:
+          type: array
+          items:
+            $ref: '#/components/schemas/RowError'
+        erros_truncados:
+          type: boolean
+        criado_em:
+          type: string
+        id_usuario:
+          type: string
