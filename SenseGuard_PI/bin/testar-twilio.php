@@ -8,15 +8,26 @@ use SenseGuard\Core\Config;
 
 try {
     $mode = $argv[1] ?? '';
-    $configure = $mode === 'activate' || $mode === 'disable';
+    $configure = in_array($mode, ['activate','disable','preflight'], true);
     if ($configure) {
         $config = Config::load(dirname(__DIR__));
         if ($config->get('app.env') !== 'development' || getenv('SENSEGUARD_SECURITY_TRANSPORT') !== 'file' || (getenv('SENSEGUARD_SMS_TRANSPORT') ?: '') !== '') {
             throw new RuntimeException('Configurador exclusivo de instalação local gerenciada, sem transporte SMS explícito.');
         }
+        // Valida a migração antes de consumir unidades ou ativar o SMS real.
+        $app = \SenseGuard\Core\App::boot();
+        $pdo = $app->pdo();
+        $stmt = $pdo->prepare('SELECT 1 FROM migracao WHERE versao = ?');
+        $stmt->execute(['013_twilio_verify']);
+        if (!$stmt->fetchColumn()) throw new RuntimeException('Execute PREPARAR_TESTE.bat para aplicar a migração 013.');
+        $pdo->query('SELECT verify_service, verify_sid FROM seguranca_desafio LIMIT 0');
         $path = TwilioSettings::path();
         $lock = fopen(dirname($path) . '/notifications.lock','c');
         if ($lock === false || !flock($lock,LOCK_EX | LOCK_NB)) throw new RuntimeException('Outro configurador está em execução.');
+        if ($mode === 'preflight') {
+            echo "Banco preparado para Twilio Verify.\n";
+            exit;
+        }
         if ($mode === 'disable') {
             TwilioSettings::disable();
             echo "SMS simulado ativado. Brevo preservado.\n";
