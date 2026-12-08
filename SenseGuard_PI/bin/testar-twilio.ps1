@@ -11,6 +11,8 @@ try {
     if ($Configure) {
         Write-Host 'Ativacao SMS real apos verificacao; Brevo permanece como esta.'
         Write-Host 'Guarde seus codigos de recuperacao antes de continuar.'
+        & $php $script 'preflight'
+        if ($LASTEXITCODE -ne 0) { throw 'Execute PREPARAR_TESTE.bat antes de configurar SMS real.' }
     } else { Write-Host 'Nao altera banco, Brevo, configuracao do SenseGuard nem 2FA existente.' }
     $account = Read-Host 'Account SID (AC...)'
     $service = Read-Host 'Verify Service SID (VA...)'
