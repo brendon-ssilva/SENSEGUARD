@@ -4,11 +4,28 @@ try {
     $php = Join-Path $Xampp 'php\php.exe'
     $script = Join-Path $PSScriptRoot 'configurar-notificacoes.php'
     Write-Host 'SenseGuard - configuracao local de notificacoes'
-    Write-Host '1 - E-mail real (Brevo), SMS simulado'
-    Write-Host '2 - Voltar ao modo simulado (e-mail e SMS)'
+    Write-Host '1 - Configurar e-mail real (Brevo), preservar SMS'
+    Write-Host '2 - Voltar e-mail e SMS ao modo simulado'
+    Write-Host '3 - Configurar SMS real (Twilio Verify), preservar e-mail'
+    Write-Host '4 - Voltar somente SMS ao modo simulado'
+    Write-Host '5 - Voltar somente e-mail ao modo simulado'
     Write-Host 'Q - Cancelar'
     $option = Read-Host 'Escolha'
     if ($option -eq 'Q') { exit 0 }
+    if ($option -eq '3') {
+        & (Join-Path $PSScriptRoot 'testar-twilio.ps1') -Xampp $Xampp -Configure
+        exit $LASTEXITCODE
+    }
+    if ($option -eq '4') {
+        if ((Read-Host 'Digite SIM para desativar somente SMS real') -ne 'SIM') { exit 0 }
+        & $php $script $Xampp 'sms-file'
+        exit $LASTEXITCODE
+    }
+    if ($option -eq '5') {
+        if ((Read-Host 'Digite SIM para desativar somente e-mail real') -ne 'SIM') { exit 0 }
+        & $php $script $Xampp 'email-file'
+        exit $LASTEXITCODE
+    }
     if ($option -eq '2') {
         if ((Read-Host 'Digite SIM para desativar o envio real') -ne 'SIM') { exit 0 }
         & $php $script $Xampp 'file'

@@ -21,6 +21,8 @@ final class TwilioVerify
         }
     }
 
+    public function service(): string { return $this->service; }
+
     public static function validSid(string $sid, string $prefix): bool
     {
         return in_array($prefix, ['AC', 'VA', 'SK', 'VE'], true)
@@ -53,14 +55,14 @@ final class TwilioVerify
         if (!self::validPhone($phone) || !self::validSid($verification, 'VE') || !self::validCode($code)) {
             throw new RuntimeException('Dados de verificação inválidos.');
         }
-        // O trial documenta To + Code. Confere também o SID retornado,
-        // para não aceitar resposta de outra verificação.
-        $data = $this->post('VerificationCheck', ['To' => $phone, 'Code' => $code]);
+        // Verifica o SID exato, nunca apenas o número compartilhado entre desafios.
+        $data = $this->post('VerificationCheck', ['VerificationSid' => $verification, 'Code' => $code], true);
+        if ($data === []) return false;
         $this->validateResponse($data, $phone);
         if (!hash_equals($verification, $data['sid'])) {
             throw new RuntimeException('Resposta não corresponde à verificação solicitada.');
         }
-        return ($data['status'] ?? null) === 'approved' && ($data['valid'] ?? true) === true;
+        return ($data['status'] ?? null) === 'approved' && ($data['valid'] ?? false) === true;
     }
 
     private function validateResponse(array $data, string $phone): void
@@ -74,7 +76,7 @@ final class TwilioVerify
         }
     }
 
-    private function post(string $resource, #[\SensitiveParameter] array $fields): array
+    private function post(string $resource, #[\SensitiveParameter] array $fields, bool $check = false): array
     {
         if (!function_exists('curl_init')) throw new RuntimeException('cURL indisponível no PHP.');
         $curl = curl_init('https://verify.twilio.com/v2/Services/' . $this->service . '/' . $resource);
@@ -97,6 +99,7 @@ final class TwilioVerify
         }
         if (!is_string($raw)) throw new RuntimeException('Falha de conexão TLS/rede (cURL ' . $errno . ').');
         $data = json_decode($raw, true);
+        if ($check && $status === 404) return [];
         if ($status < 200 || $status >= 300) {
             // Não imprime resposta bruta: pode conter telefone, código ou outros dados.
             $error = is_array($data) && is_int($data['code'] ?? null) ? ' / código Twilio ' . $data['code'] : '';

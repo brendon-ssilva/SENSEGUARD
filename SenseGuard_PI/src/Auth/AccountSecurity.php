@@ -7,6 +7,8 @@ namespace SenseGuard\Auth;
 use PDO;
 use SenseGuard\Http\ApiException;
 use SenseGuard\Service\SecurityDelivery;
+use SenseGuard\Service\TwilioSettings;
+use SenseGuard\Service\TwilioVerify;
 use Throwable;
 
 /** Desafios de uso único e limites persistentes; nunca armazena OTP em texto claro. */
@@ -94,6 +96,8 @@ final class AccountSecurity
         $this->rate('send-ip', $ip, 30);
         $this->rate('send-user', (string) $uid, 8);
         $this->rate('send-target', strtolower($target), 8);
+        $verify = $channel === 'sms' ? TwilioSettings::client($this->development) : null;
+        if ($verify !== null) return $this->issueVerify($row, $purpose, $target, $verify);
         $now = time();
         $id = bin2hex(random_bytes(16));
         $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
@@ -104,10 +108,10 @@ final class AccountSecurity
             if ((int) $current['versao_sessao'] !== (int) $row['versao_sessao']) {
                 throw new ApiException(422, 'Confirmação expirada. Reinicie o processo.');
             }
-            $stmt = $this->pdo->prepare('SELECT id, destino, criado_em, versao_sessao, tentativas FROM seguranca_desafio WHERE id_usuario = ? AND finalidade = ? AND usado_em IS NULL AND expira_em > ? ORDER BY criado_em DESC LIMIT 1 FOR UPDATE');
+            $stmt = $this->pdo->prepare('SELECT id, destino, criado_em, versao_sessao, tentativas, verify_service FROM seguranca_desafio WHERE id_usuario = ? AND finalidade = ? AND usado_em IS NULL AND expira_em > ? ORDER BY criado_em DESC LIMIT 1 FOR UPDATE');
             $stmt->execute([$uid, $purpose, $now]);
             $previous = $stmt->fetch();
-            if (is_array($previous) && (int) $previous['criado_em'] > $now - 60) {
+            if (is_array($previous) && $previous['verify_service'] === null && (int) $previous['criado_em'] > $now - 60) {
                 if ($previous['destino'] !== $target || (int) $previous['versao_sessao'] !== (int) $row['versao_sessao'] || (int) $previous['tentativas'] >= 5) {
                     throw new ApiException(429, 'Aguarde um minuto antes de solicitar outro código.');
                 }
@@ -139,6 +143,89 @@ final class AccountSecurity
         return $id;
     }
 
+    /**
+     * Verify pode reutilizar código/SID para o mesmo telefone durante a validade.
+     * Serializa emissão por serviço/destino e não permite compartilhar um SID
+     * entre usuários/finalidades, inclusive se uma emissão anterior foi incerta.
+     */
+    private function issueVerify(array $row, string $purpose, string $target, TwilioVerify $verify): string
+    {
+        $uid = (int) $row['id_usuario'];
+        $now = time();
+        $service = $verify->service();
+        $lock = hash('sha256', 'sg-verify:' . $service . ':' . $target);
+        $stmt = $this->pdo->prepare('SELECT GET_LOCK(?, 3)');
+        $stmt->execute([$lock]);
+        if ((int) $stmt->fetchColumn() !== 1) throw new ApiException(503, 'Serviço de confirmação SMS ocupado.');
+        try {
+            $id = bin2hex(random_bytes(16));
+            $this->pdo->beginTransaction();
+            try {
+                $current = $this->account($uid, true);
+                if ((int) $current['versao_sessao'] !== (int) $row['versao_sessao']) {
+                    throw new ApiException(422, 'Confirmação expirada. Reinicie o processo.');
+                }
+                // Inclui reservas sem SID, até expirar, para não transferir uma
+                // verificação cujo envio teve resultado de rede incerto.
+                $stmt = $this->pdo->prepare('SELECT id, id_usuario, finalidade, versao_sessao, criado_em, expira_em, tentativas, usado_em, verify_sid FROM seguranca_desafio WHERE verify_service = ? AND destino = ? AND expira_em > ? AND (usado_em IS NULL OR verify_sid IS NULL) ORDER BY criado_em DESC LIMIT 1 FOR UPDATE');
+                $stmt->execute([$service,$target,$now]);
+                $previous = $stmt->fetch();
+                if (is_array($previous)) {
+                    if ((int)$previous['id_usuario'] !== $uid || $previous['finalidade'] !== $purpose ||
+                        (int)$previous['versao_sessao'] !== (int)$row['versao_sessao'] ||
+                        (int)$previous['tentativas'] >= 5 || $previous['usado_em'] !== null || $previous['verify_sid'] === null) {
+                        throw new ApiException(503, 'Há uma confirmação SMS pendente ou expirada em processamento. Aguarde a validade terminar.');
+                    }
+                    $id = (string)$previous['id'];
+                    if ((int)$previous['criado_em'] > $now - 60) {
+                        $this->pdo->commit();
+                        return $id;
+                    }
+                    // Reenvio conserva SID, tentativas e validade original.
+                    // Mantém o bloqueio da linha enquanto a API responde.
+                    try {
+                        $sid = $verify->start($target);
+                        if (!hash_equals((string)$previous['verify_sid'], $sid)) {
+                            throw new \RuntimeException('SID alterado no reenvio.');
+                        }
+                    } catch (Throwable $e) {
+                        error_log('SenseGuard: falha no reenvio Verify.');
+                        throw new ApiException(503, 'Não foi possível reenviar o SMS.');
+                    }
+                    $stmt = $this->pdo->prepare('UPDATE seguranca_desafio SET criado_em = ? WHERE id = ?');
+                    $stmt->execute([$now,$id]);
+                    $this->pdo->commit();
+                    return $id;
+                }
+                $stmt = $this->pdo->prepare('UPDATE seguranca_desafio SET usado_em = ? WHERE id_usuario = ? AND finalidade = ? AND usado_em IS NULL');
+                $stmt->execute([$now,$uid,$purpose]);
+                // Reserva persistida antes de contatar o provedor.
+                $stmt = $this->pdo->prepare('INSERT INTO seguranca_desafio (id,id_usuario,finalidade,destino,versao_sessao,codigo_hash,criado_em,expira_em,verify_service) VALUES (?,?,?,?,?,?,?,?,?)');
+                $stmt->execute([$id,$uid,$purpose,$target,(int)$row['versao_sessao'],$this->digest('verify-reservation:' . $id),$now,$now+self::TTL,$service]);
+                $this->pdo->commit();
+            } catch (Throwable $e) {
+                if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+                throw $e;
+            }
+            try {
+                $sid = $verify->start($target);
+                // Índice UNIQUE rejeita SID já vinculado, mesmo se o desafio foi consumido.
+                $stmt = $this->pdo->prepare('UPDATE seguranca_desafio SET verify_sid = ? WHERE id = ? AND usado_em IS NULL AND expira_em > ?');
+                $stmt->execute([$sid,$id,time()]);
+                if ($stmt->rowCount() !== 1) throw new \RuntimeException('Reserva indisponível.');
+            } catch (Throwable $e) {
+                $stmt = $this->pdo->prepare('UPDATE seguranca_desafio SET usado_em = ? WHERE id = ?');
+                $stmt->execute([time(),$id]);
+                error_log('SenseGuard: falha de emissão Verify.');
+                throw new ApiException(503, 'Não foi possível enviar a confirmação SMS.');
+            }
+            return $id;
+        } finally {
+            $stmt = $this->pdo->prepare('SELECT RELEASE_LOCK(?)');
+            $stmt->execute([$lock]);
+        }
+    }
+
     public function consume(array $row, string $id, string $purpose, mixed $code, string $ip, bool $allowBackup = false): void
     {
         $uid = (int) $row['id_usuario'];
@@ -155,6 +242,8 @@ final class AccountSecurity
                 $stmt = $this->pdo->prepare('DELETE FROM seguranca_recuperacao WHERE id_usuario = ? AND codigo_hash = ?');
                 $stmt->execute([$uid, $this->digest('backup:' . $uid . ':' . strtolower($code))]);
                 if ($stmt->rowCount() !== 1) throw $invalid;
+                $stmt = $this->pdo->prepare('UPDATE seguranca_desafio SET usado_em = ? WHERE id = ? AND id_usuario = ? AND finalidade = ? AND usado_em IS NULL');
+                $stmt->execute([time(),$id,$uid,$purpose]);
                 $this->pdo->commit();
             } catch (Throwable $e) {
                 if ($this->pdo->inTransaction()) $this->pdo->rollBack();
@@ -165,16 +254,35 @@ final class AccountSecurity
         if (!preg_match('/^[0-9]{6}$/D', $code)) throw $invalid;
         $now = time();
         $ok = false;
+        $unavailable = false;
         $this->pdo->beginTransaction();
         try {
             $current = $this->account($uid, true);
-            $stmt = $this->pdo->prepare('SELECT codigo_hash, expira_em, usado_em, tentativas, versao_sessao FROM seguranca_desafio WHERE id = ? AND id_usuario = ? AND finalidade = ? FOR UPDATE');
+            $stmt = $this->pdo->prepare('SELECT codigo_hash, expira_em, usado_em, tentativas, versao_sessao, destino, verify_service, verify_sid FROM seguranca_desafio WHERE id = ? AND id_usuario = ? AND finalidade = ? FOR UPDATE');
             $stmt->execute([$id, $uid, $purpose]);
             $challenge = $stmt->fetch();
             if (is_array($challenge) && $challenge['usado_em'] === null && (int) $challenge['expira_em'] > $now &&
                 (int) $challenge['tentativas'] < 5 && (int) $challenge['versao_sessao'] === (int) $row['versao_sessao'] &&
                 (int) $current['versao_sessao'] === (int) $row['versao_sessao']) {
-                $ok = hash_equals((string) $challenge['codigo_hash'], $this->digest('otp:' . $id . ':' . $code));
+                if ($challenge['verify_service'] !== null) {
+                    try {
+                        $verify = TwilioSettings::client($this->development);
+                        if ($verify === null || !hash_equals((string)$challenge['verify_service'],$verify->service()) ||
+                            !is_string($challenge['verify_sid'])) {
+                            throw new \RuntimeException('Desafio Verify indisponível.');
+                        }
+                        $ok = $verify->check((string)$challenge['destino'],$challenge['verify_sid'],$code);
+                    } catch (Throwable $e) {
+                        error_log('SenseGuard: falha de validação Verify.');
+                        $unavailable = true;
+                    }
+                } else {
+                    // Não aceite OTP local de SMS anterior depois de ativar Verify.
+                    if (str_starts_with((string)$challenge['destino'], '+') && TwilioSettings::client($this->development) !== null) {
+                        throw $invalid;
+                    }
+                    $ok = hash_equals((string) $challenge['codigo_hash'], $this->digest('otp:' . $id . ':' . $code));
+                }
                 $stmt = $this->pdo->prepare('UPDATE seguranca_desafio SET tentativas = tentativas + 1, usado_em = ? WHERE id = ?');
                 $stmt->execute([$ok ? $now : null, $id]);
             }
@@ -183,6 +291,7 @@ final class AccountSecurity
             if ($this->pdo->inTransaction()) $this->pdo->rollBack();
             throw $e;
         }
+        if ($unavailable) throw new ApiException(503, 'Serviço de confirmação SMS indisponível.');
         if (!$ok) throw $invalid;
     }
 

@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$Xampp)
+param([Parameter(Mandatory=$true)][string]$Xampp,[switch]$Configure)
 $ErrorActionPreference = 'Stop'
 $secret = $null
 $otp = $null
@@ -8,7 +8,10 @@ try {
     $php = Join-Path $Xampp 'php\php.exe'
     $script = Join-Path $PSScriptRoot 'testar-twilio.php'
     Write-Host 'SenseGuard - teste isolado Twilio Verify'
-    Write-Host 'Nao altera banco, Brevo, configuracao do SenseGuard nem 2FA existente.'
+    if ($Configure) {
+        Write-Host 'Ativacao SMS real apos verificacao; Brevo permanece como esta.'
+        Write-Host 'Guarde seus codigos de recuperacao antes de continuar.'
+    } else { Write-Host 'Nao altera banco, Brevo, configuracao do SenseGuard nem 2FA existente.' }
     $account = Read-Host 'Account SID (AC...)'
     $service = Read-Host 'Verify Service SID (VA...)'
     $key = Read-Host 'API Key SID (SK...)'
@@ -32,10 +35,11 @@ try {
     $otpPtr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($otp)
     $code = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($otpPtr)
     if ($code -notmatch '^[0-9]{6}$') { throw 'Codigo invalido.' }
-    @($plain,$code) | & $php $script 'check' $account $service $key $phone $sid
+    $mode = if ($Configure) { 'activate' } else { 'check' }
+    @($plain,$code) | & $php $script $mode $account $service $key $phone $sid
     if ($LASTEXITCODE -ne 0) { throw 'Verificacao nao aprovada.' }
-    Write-Host 'TESTE TWILIO APROVADO. Nenhuma credencial foi gravada.' -ForegroundColor Green
-    Write-Host 'O SenseGuard continua com SMS simulado; o 2FA nao foi alterado.'
+    if ($Configure) { Write-Host 'SMS REAL CONFIGURADO. Brevo preservado.' -ForegroundColor Green }
+    else { Write-Host 'TESTE TWILIO APROVADO. Nenhuma credencial foi gravada.' -ForegroundColor Green }
     exit 0
 } catch {
     Write-Host 'Teste interrompido. Confira as mensagens acima e as permissoes da chave.' -ForegroundColor Red

@@ -6,6 +6,7 @@ require dirname(__DIR__) . '/src/bootstrap.php';
 use SenseGuard\Core\Config;
 use SenseGuard\Service\LocalNotifications;
 use SenseGuard\Service\SecurityDelivery;
+use SenseGuard\Service\TwilioSettings;
 
 try {
     $project = dirname(__DIR__);
@@ -27,9 +28,11 @@ try {
     if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
         throw new RuntimeException('Outro configurador está em execução.');
     }
-    if (($argv[2] ?? '') === 'file') {
-        LocalNotifications::disable();
-        echo "E-mail e SMS voltaram ao modo simulado. Nenhum banco foi alterado.\n";
+    $mode = $argv[2] ?? '';
+    if (in_array($mode, ['file','sms-file','email-file'], true)) {
+        if ($mode !== 'sms-file') LocalNotifications::disable();
+        if ($mode !== 'email-file') TwilioSettings::disable();
+        echo "Transporte selecionado voltou ao modo simulado. Nenhum banco foi alterado.\n";
         exit;
     }
     if (($argv[2] ?? '') !== 'brevo') throw new RuntimeException('Modo inválido.');
@@ -49,7 +52,7 @@ try {
         'Teste de integração do SenseGuard. Esta mensagem não contém código de segurança. Se você a recebeu, o envio real foi entregue.');
     LocalNotifications::save($data);
     echo "\nBrevo aceitou o envio de teste. Confira a caixa de entrada e o spam.\n";
-    echo "Modo híbrido ativado: e-mail Brevo e SMS simulado.\n";
+    echo "E-mail Brevo ativado. Configuração SMS preservada.\n";
     echo "O envio efetivo depende do provedor; confira os logs transacionais do Brevo.\n";
 } catch (Throwable $e) {
     // Não imprime exceções de terceiros nem segredos.
