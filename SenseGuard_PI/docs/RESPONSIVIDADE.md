@@ -14,7 +14,7 @@ Base: feat/api-importacao-dados, commit 0c8d402a0403503ed49d31f17aaac81d0dc0ee06
 - Modais com altura dinâmica, corpo rolável, áreas de toque, importação e configurações adaptadas. Preservados tokens, fontes, ícones, gradientes e temas.
 
 ## Validação e limitações
-Inspeção estática do código. O clone remoto não pôde ser executado no ambiente local por falha de DNS; não há capturas comparativas nem aprovação de testes de integração.
+Inspeção estática do código e teste isolado com Playwright/Chromium 144 em 12 larguras (320, 360, 375, 425, 768, 900, 901, 1024, 1280, 1440, 1920, 2560 px): abertura, fechamento, Escape, foco, transição de breakpoint e largura da fixture aprovados. O módulo local usado tinha o mesmo hash Git da versão publicada (04697a8676406b4c53a54d6e79affa3c8851104a). O teste reproduz apenas a estrutura e regras do menu, sem dados ou CSS completo. Para reprodução, veja tests/browser/responsive_navigation.py (Playwright opcional). O clone remoto não pôde ser executado no ambiente local por falha de DNS; não há capturas comparativas nem aprovação de testes de integração do sistema completo.
 Validar em XAMPP com base de demonstração, temas claro/escuro/sistema e perfis admin/supervisor/técnico:
 - Viewports: 320, 360, 375, 425, 768, 1024, 1280, 1440, 1920, 2560 px; intermediárias 390, 600, 900, 901, 1100, 1101 e paisagem de baixa altura.
 - Login, recuperação, 2FA, navegação, filtros, CRUD, importação CSV/XLSX (seleção, validação, confirmação), histórico, gráficos, auditoria, configurações e logout.
