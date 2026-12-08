@@ -432,6 +432,14 @@ CREATE TABLE IF NOT EXISTS seguranca_recuperacao (
   CONSTRAINT fk_recuperacao_usuario FOREIGN KEY (id_usuario) REFERENCES usuario(id_usuario) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- >>> 013_twilio_verify
+-- Twilio Verify: reserva e vínculo de desafio externo, sem armazenar OTP.
+ALTER TABLE seguranca_desafio
+  ADD COLUMN verify_service CHAR(34) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  ADD COLUMN verify_sid CHAR(34) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  ADD UNIQUE KEY uq_sg_verify_sid (verify_sid),
+  ADD KEY idx_sg_verify_target (verify_service, destino, expira_em);
+
 -- Controle de migrações (usado por bin/migrate.php).
 CREATE TABLE IF NOT EXISTS migracao (
   versao VARCHAR(100) NOT NULL,
@@ -450,4 +458,5 @@ INSERT IGNORE INTO migracao (versao, executada_em) VALUES
   ('008_views_relatorios', NOW()),
   ('009_dados_origem_e_rastreio', NOW()),
   ('010_token_permissoes_e_ips', NOW()),
-  ('011_seguranca_conta', NOW());
+  ('011_seguranca_conta', NOW()),
+  ('013_twilio_verify', NOW());
