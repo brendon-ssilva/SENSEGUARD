@@ -9,7 +9,10 @@ use DOMXPath;
 use SenseGuard\Http\ApiException;
 use ZipArchive;
 
-/** Leitor OOXML restrito a uma planilha tabular; não executa fórmulas nem extrai arquivos. */
+/**
+ * Leitor OOXML restrito a uma planilha tabular; não executa fórmulas nem extrai arquivos.
+ * @phpstan-import-type ReadingRow from CsvReadingParser
+ */
 final class XlsxReadingParser
 {
     private const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
@@ -26,6 +29,7 @@ final class XlsxReadingParser
         throw new ApiException(422, $message, 'arquivo');
     }
 
+    /** @return list<ReadingRow> */
     public static function parse(string $path, int $limit = CsvReadingParser::MAX_ROWS, ?int $now = null): array
     {
         if (!self::available()) {
@@ -42,7 +46,8 @@ final class XlsxReadingParser
             }
             $types = self::xml($zip, '[Content_Types].xml');
             $mainType = (new DOMXPath($types))->query('//*[local-name()="Override" and @PartName="/xl/workbook.xml"]');
-            if ($mainType === false || $mainType->length !== 1 || $mainType->item(0)->getAttribute('ContentType') !== 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml') {
+            $main = $mainType === false ? null : $mainType->item(0);
+            if ($mainType === false || $mainType->length !== 1 || !$main instanceof DOMElement || $main->getAttribute('ContentType') !== 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml') {
                 self::invalid('Somente arquivos XLSX sem macros são aceitos.');
             }
             $relations = [];
@@ -52,6 +57,9 @@ final class XlsxReadingParser
                 }
                 $doc = self::xml($zip, $name);
                 foreach ((new DOMXPath($doc))->query('//*[local-name()="Relationship"]') as $rel) {
+                    if (!$rel instanceof DOMElement) {
+                        self::invalid();
+                    }
                     $target = $rel->getAttribute('Target');
                     if (strcasecmp($rel->getAttribute('TargetMode'), 'External') === 0 || preg_match('~^[a-z][a-z0-9+.-]*:|^//~i', $target)) {
                         self::invalid('Relacionamentos externos não são aceitos.');
@@ -71,6 +79,9 @@ final class XlsxReadingParser
                 self::invalid('Utilize uma única planilha de leituras no XLSX.');
             }
             $sheet = $sheets->item(0);
+            if (!$sheet instanceof DOMElement) {
+                self::invalid();
+            }
             [$target, $type] = $relations[$sheet->getAttributeNS(self::REL, 'id')] ?? ['', ''];
             $target = str_starts_with($target, '/xl/') ? substr($target, 1) : 'xl/' . $target;
             if ($type !== self::REL . '/worksheet' || !preg_match('~^xl/worksheets/[a-zA-Z0-9_-]+\.xml$~D', $target) || !isset($names[$target])) {
@@ -99,6 +110,7 @@ final class XlsxReadingParser
         }
     }
 
+    /** @return array<string, true> */
     private static function checkArchive(ZipArchive $zip): array
     {
         if ($zip->numFiles < 1 || $zip->numFiles > 128) {
@@ -117,7 +129,7 @@ final class XlsxReadingParser
             if (isset($names[$name]) || !preg_match('~^[A-Za-z0-9_.\[\]/-]+$~D', $name)
                 || str_starts_with($name, '/') || preg_match('~(?:^|/)\.\.?(?:/|$)~', $name)
                 || preg_match('~(?:vbaProject|externalLinks|embeddings|activeX|connections|macrosheets|customXml)~i', $name)
-                || ($stat['encryption_method'] ?? 0) !== 0
+                || $stat['encryption_method'] !== 0
                 || $size > 8388608 || ($size > 0 && ($compressed < 1 || $size > 250 * $compressed))) {
                 self::invalid('Parte XLSX proibida ou limite de expansão excedido.');
             }
@@ -170,6 +182,10 @@ final class XlsxReadingParser
         return $value;
     }
 
+    /**
+     * @param list<string> $shared
+     * @return list<ReadingRow>
+     */
     private static function rows(DOMDocument $doc, array $shared, bool $date1904, int $limit, ?int $now): array
     {
         $rows = [];

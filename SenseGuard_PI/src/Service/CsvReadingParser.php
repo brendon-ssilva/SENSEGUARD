@@ -6,7 +6,13 @@ namespace SenseGuard\Service;
 use SenseGuard\Http\ApiException;
 use SenseGuard\Validation\Validator;
 
-/** Contrato de leituras tabulares; nenhuma fórmula ou conteúdo executável é aceito. */
+/**
+ * Contrato de leituras tabulares; nenhuma fórmula ou conteúdo executável é aceito.
+ *
+ * @phpstan-type ReadingData array{sensorId:int, value:float, readAt:string}
+ * @phpstan-type ReadingError array{linha:int, campo:string, codigo:string, mensagem:string}
+ * @phpstan-type ReadingRow array{line:int, data:ReadingData|null, error:ReadingError|null}
+ */
 final class CsvReadingParser
 {
     public const HEADER = ['sensorId', 'value', 'readAt'];
@@ -14,7 +20,7 @@ final class CsvReadingParser
     public const MAX_BYTES = 2097152;
     private const MAX_LINE = 4096;
 
-    /** @return list<array{line:int, data:array|null, error:array|null}> */
+    /** @return list<ReadingRow> */
     public static function parse(string $path, int $limit = self::MAX_ROWS, ?int $now = null): array
     {
         $handle = fopen($path, 'rb');
@@ -26,7 +32,7 @@ final class CsvReadingParser
             if ($header === null) {
                 throw new ApiException(422, 'Arquivo vazio.', 'arquivo');
             }
-            $header = preg_replace('/^\xEF\xBB\xBF/', '', $header);
+            $header = (string) preg_replace('/^\xEF\xBB\xBF/', '', $header);
             $delimiter = null;
             foreach ([',', ';'] as $candidate) {
                 if (self::fields($header, $candidate) === self::HEADER) {
@@ -66,6 +72,7 @@ final class CsvReadingParser
         }
     }
 
+    /** @param resource $handle */
     private static function line($handle): ?string
     {
         $raw = fgets($handle, self::MAX_LINE + 2);
@@ -81,7 +88,10 @@ final class CsvReadingParser
         return rtrim($raw, "\r\n");
     }
 
-    /** CSV com aspas duplas escapadas, sem registros multilinha (campos escalares). */
+    /**
+     * CSV com aspas duplas escapadas, sem registros multilinha (campos escalares).
+     * @return list<string|null>|null
+     */
     private static function fields(string $line, string $delimiter): ?array
     {
         $d = preg_quote($delimiter, '~');
@@ -92,9 +102,13 @@ final class CsvReadingParser
         return str_getcsv($line, $delimiter, '"', '');
     }
 
+    /**
+     * @param list<string|null> $fields
+     * @return ReadingData
+     */
     public static function normalize(array $fields, ?int $now = null): array
     {
-        [$sensor, $value, $date] = array_map('trim', $fields);
+        [$sensor, $value, $date] = array_map(static fn (?string $v): string => trim($v ?? ''), $fields);
         $id = Validator::id($sensor, 'sensorId', 'sensor');
         if ($id > 4294967295) {
             throw new ApiException(422, 'Identificador de sensor fora do intervalo.', 'sensorId');
@@ -115,6 +129,7 @@ final class CsvReadingParser
         return ['sensorId' => $id, 'value' => $number, 'readAt' => $at];
     }
 
+    /** @return ReadingError */
     public static function error(int $line, string $field, string $code, string $message): array
     {
         return ['linha' => $line, 'campo' => $field, 'codigo' => $code, 'mensagem' => $message];

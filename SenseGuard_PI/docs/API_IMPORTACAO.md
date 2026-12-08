@@ -2,7 +2,7 @@
 
 ## Escopo e decisões
 
-A migração 009 já preparava dados.origem, id_importacao, recebido_em, anulada_em e id_usuario. A migração 012 completa o rastreamento com a tabela importacao (metadados do lote, não uma cópia das medições). Reutilizamos ReaderRepository (ReadingRepository), SensorRepository, SensorStatusRules, Validator, Database::transaction, autenticação, CSRF, roteador e AuditLog. O domínio importado é o histórico de sensores já cadastrados. Não importamos contas, credenciais, organizações, máquinas, sensores ou ordens de serviço nesta entrega: esses recursos têm CRUD próprio e regras de autorização diferentes. Não há alteração na autenticação por token dos dispositivos. Não há filas, serviços externos ou frontend novo; o painel existente consulta o histórico e o snapshot operacional.
+A migração 009 já preparava dados.origem, id_importacao, recebido_em, anulada_em e id_usuario. A migração 012 completa o rastreamento com a tabela importacao (metadados do lote, não uma cópia das medições). Reutilizamos ReadingRepository, SensorRepository, SensorStatusRules, Validator, Database::transaction, autenticação, CSRF, roteador e AuditLog. O domínio importado é o histórico de sensores já cadastrados. Não importamos contas, credenciais, organizações, máquinas, sensores ou ordens de serviço nesta entrega: esses recursos têm CRUD próprio e regras de autorização diferentes. Não há alteração na autenticação por token dos dispositivos. Não há filas, serviços externos ou frontend novo; o painel existente consulta o histórico e o snapshot operacional.
 
 | Formato | Decisão | Motivo |
 |---|---|---|

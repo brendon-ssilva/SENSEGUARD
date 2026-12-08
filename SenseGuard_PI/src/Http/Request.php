@@ -10,6 +10,7 @@ final class Request
     /**
      * @param array<string, mixed> $query
      * @param array<string, mixed> $server
+     * @param array<string, mixed> $files
      */
     public function __construct(
         private string $method,
@@ -26,7 +27,10 @@ final class Request
         return new self((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $_GET, $_SERVER, null, $_FILES);
     }
 
-    /** Valida o upload HTTP real; nunca aceita caminhos fornecidos pelo cliente. */
+    /**
+     * Valida o upload HTTP real; nunca aceita caminhos fornecidos pelo cliente.
+     * @return array<string,mixed>
+     */
     public function uploadedFile(string $key, int $maxBytes): array
     {
         $type = strtolower(trim(explode(';', (string) ($this->server['CONTENT_TYPE'] ?? ''))[0]));

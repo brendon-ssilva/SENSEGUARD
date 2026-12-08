@@ -11,13 +11,20 @@ use SenseGuard\Http\ApiException;
 use SenseGuard\Repository\ReadingRepository;
 use SenseGuard\Repository\SensorRepository;
 
-/** Lote atômico; a organização e o operador nunca vêm do arquivo. */
+/**
+ * Lote atômico; a organização e o operador nunca vêm do arquivo.
+ * @phpstan-import-type ReadingRow from CsvReadingParser
+ */
 final class ReadingImport
 {
     public function __construct(private PDO $pdo, private int $corporationId, private int $userId)
     {
     }
 
+    /**
+     * @param list<ReadingRow> $rows
+     * @return array<string,mixed>
+     */
     public function process(array $rows, bool $validateOnly, string $format = 'csv'): array
     {
         return Database::transaction($this->pdo, function () use ($rows, $validateOnly, $format): array {
@@ -57,8 +64,9 @@ final class ReadingImport
             foreach ($rows as $row) {
                 $data = $row['data'];
                 $error = $row['error'];
-                if ($error !== null) {
+                if ($error !== null || $data === null) {
                     ++$rejected;
+                    $error ??= CsvReadingParser::error($row['line'], 'arquivo', 'INVALID_VALUE', 'Registro inválido.');
                 } elseif (!$sensors[$data['sensorId']]) {
                     ++$rejected;
                     $error = CsvReadingParser::error($row['line'], 'sensorId', 'UNKNOWN_SENSOR', 'Sensor não disponível na organização atual.');
@@ -121,6 +129,7 @@ final class ReadingImport
         });
     }
 
+    /** @return array<string,mixed> */
     public function find(int $id): array
     {
         $stmt = $this->pdo->prepare('SELECT resultado, criado_em, id_usuario FROM importacao WHERE id_importacao = ? AND id_corporacao = ?');

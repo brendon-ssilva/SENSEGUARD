@@ -17,6 +17,7 @@ final class ImportController extends ApiController
         return new ReadingImport($this->ctx->pdo, $this->ctx->user->corporationId, $this->ctx->user->id);
     }
 
+    /** @return array{max_bytes:int,max_registros:int} */
     private function limits(): array
     {
         return [

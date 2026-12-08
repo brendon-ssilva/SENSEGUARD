@@ -146,6 +146,27 @@ def main():
             assert upload(admin,csrf,older)[0]==201 and count()==9
             cur.execute('SELECT ultima_leitura FROM sensor WHERE id_sensor=%s',(sensors[0],))
             assert cur.fetchone()[0]==end+timedelta(days=1)
+            too_big=d/'too-big.csv'
+            too_big.write_bytes(b'x'*(2097152+100000))
+            assert upload(admin,csrf,too_big)[0]==413 and count()==9
+            # Falha SQL depois de uma leitura válida: deve desfazer lote e dados.
+            sql_fail=d/'sql-fail.csv'
+            at=end+timedelta(days=5)
+            export_import_file(make(at),sql_fail)
+            cur.execute('SELECT COUNT(*) FROM importacao WHERE id_corporacao=%s',(corp_ids[0],))
+            before=cur.fetchone()[0]
+            conn.commit()
+            cur.execute("CREATE TRIGGER sg_import_test_failure BEFORE INSERT ON dados FOR EACH ROW "
+                        "BEGIN IF NEW.id_sensor = " + str(sensors[0]) +
+                        " AND NEW.data_hora = '" + at.strftime('%Y-%m-%d %H:%M:%S') +
+                        "' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'simulated failure'; END IF; END")
+            try:
+                assert upload(admin,csrf,sql_fail)[0]==500 and count()==9
+                cur.execute('SELECT COUNT(*) FROM importacao WHERE id_corporacao=%s',(corp_ids[0],))
+                assert cur.fetchone()[0]==before
+            finally:
+                cur.execute('DROP TRIGGER sg_import_test_failure')
+                conn.commit()
         print('E2E: gerador, CSV, XLSX, sessão, CSRF, RBAC, isolamento, duplicidade, validação, rollback lógico e histórico aprovados.')
     finally:
         cur.close()
