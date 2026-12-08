@@ -70,7 +70,7 @@ export function renderSensors() {
       <div class="filter-buttons-group">${FILTERS.map(([value, label]) => `<button class="filter-button${sensorFilter === value ? " active" : ""}" data-action="sensors.setFilter" data-value="${value}">${h(label)} <span class="font-mono-style count-pill">${count(value)}</span></button>`).join("")}</div>
     </div>
     <div class="panel-card">
-      <div class="table-responsive-wrapper"><table>
+      <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="Sensores"><table>
         <thead><tr><th>Nome</th><th>Tipo</th><th>Leitura Atual</th><th>Limites</th><th>Máquina</th><th>Localização</th><th>Status</th><th></th></tr></thead>
         <tbody>${filtered.map(sensorRow).join("") || emptyRow(8, I.radio, "Nenhum sensor encontrado")}</tbody>
       </table></div>

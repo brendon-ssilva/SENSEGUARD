@@ -61,7 +61,7 @@ export function renderImports() {
       +'<button class="button-save" data-action="imports.commit"'+(!file||!validated||busy?" disabled":"")+'>Confirmar importação</button></div>'
       +'<div class="catalog-import-status" role="status" aria-live="polite">'+h(message)+'</div>'+resultHtml(result)+'</div>'
       +'<div class="panel-card panel-card-padded catalog-pending-table"><div class="section-page-header"><div><h2>Cadastros a completar</h2><p class="form-hint">'+all.length+' registros com pendências atuais, inclusive manuais.</p></div><button class="action-button-outline" data-action="imports.refresh"'+disabled+'>Atualizar</button></div>'
-      +'<div class="filter-buttons-group">'+filters+'</div><div class="table-responsive-wrapper"><table><thead><tr><th>Cadastro</th><th>Tipo</th><th>Informações faltantes</th><th>Ação</th></tr></thead><tbody>'
+      +'<div class="filter-buttons-group">'+filters+'</div><div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="Cadastros a completar"><table><thead><tr><th>Cadastro</th><th>Tipo</th><th>Informações faltantes</th><th>Ação</th></tr></thead><tbody>'
       +(rows || '<tr><td colspan="4">Nenhum cadastro pendente neste filtro.</td></tr>')+'</tbody></table></div></div></div>',
     after(container) {
       container.querySelector("#catalog-kind")?.addEventListener("change", (e) => {

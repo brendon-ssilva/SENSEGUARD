@@ -94,7 +94,7 @@ export function renderOrders() {
       <div class="filter-buttons-group segmented">${group(STATUS_FILTERS, orderStatusFilter, "orders.setStatusFilter", statusCount)}</div>
     </div>
     <div class="panel-card">
-      <div class="table-responsive-wrapper"><table>
+      <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="Ordens de serviço"><table>
         <thead><tr><th></th><th>OS / Título</th><th>Máquina</th><th>Tipo</th><th>Prioridade</th><th>Status</th><th>Responsável</th><th>Previsto</th><th></th></tr></thead>
         <tbody>${sorted.map(orderRow).join("") || emptyRow(9, I.clipboard, "Nenhuma ordem encontrada")}</tbody>
       </table></div>

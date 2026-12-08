@@ -27,7 +27,7 @@ export function renderNav() {
       if (item.id === "imports" && pending > 0) badge = `<span class="nav-badge amber">${pending}</span>`;
       if (item.id === "orders" && criticalOrders > 0) badge = `<span class="nav-badge crimson">${criticalOrders}</span>`;
       const active = state.view === item.id ? " active" : "";
-      return `<button class="nav-button${active}" data-action="nav.go" data-view="${h(item.id)}">${I[item.icon]}${h(item.label)}${badge}</button>`;
+      return `<button class="nav-button${active}"${active ? ' aria-current="page"' : ""} data-action="nav.go" data-view="${h(item.id)}">${I[item.icon]}${h(item.label)}${badge}</button>`;
     })
     .join("");
 

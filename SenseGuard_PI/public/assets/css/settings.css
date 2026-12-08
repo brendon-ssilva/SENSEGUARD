@@ -228,14 +228,3 @@
 .settings-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 
 
-@media (max-width: 800px) {
-  .settings-grid { grid-template-columns: 1fr; }
-}
-
-@media (max-width: 520px) {
-  .settings-card { padding: 16px; }
-  .settings-security-row { align-items: flex-start; flex-direction: column; }
-  .settings-security-row .settings-button { align-self: flex-start; }
-  .settings-form-footer { align-items: stretch; flex-direction: column; }
-  .settings-form-footer .settings-button { width: 100%; }
-}

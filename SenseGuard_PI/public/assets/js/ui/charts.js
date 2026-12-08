@@ -16,7 +16,7 @@ function donutArc(cx, cy, ro, ri, a1, a2) {
 export function renderDonut(data, size = 160, ro = 68, ri = 48) {
   const total = data.reduce((s, d) => s + d.value, 0);
   if (!total)
-    return `<svg width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${ro}" fill="none" stroke="var(--border)" stroke-width="${ro - ri}"/></svg>`;
+    return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${ro}" fill="none" stroke="var(--border)" stroke-width="${ro - ri}"/></svg>`;
   let angle = -90,
     paths = "";
   for (const d of data) {

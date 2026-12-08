@@ -44,10 +44,10 @@ export function renderUsers() {
       <div class="search-input-wrapper">${I.search}<input class="search-input-field" data-input="users.setQuery" placeholder="Buscar por nome ou e-mail..." value="${h(userQuery)}"></div>
     </div>
     <div class="panel-card">
-      <table>
+      <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="Usuários"><table>
         <thead><tr><th>Usuário</th><th>E-mail</th><th>Telefone</th><th>Cargo</th><th>Status</th><th>Cadastro</th><th></th></tr></thead>
         <tbody>${filtered.map(userRow).join("") || emptyRow(7, I.users, "Nenhum usuário encontrado")}</tbody>
-      </table>
+      </table></div>
     </div>
   </div>`;
 }

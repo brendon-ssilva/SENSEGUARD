@@ -128,7 +128,7 @@ function renderCharts() {
     </div>
     <div class="panel-card panel-card-padded">
       <div class="chart-header-title">${I.cpu} Status das Máquinas</div>
-      ${renderBarChart(machineStatusData, 360, 160)}
+      <div class="chart-scroll" tabindex="0" role="region" aria-label="Gráfico de status das máquinas">${renderBarChart(machineStatusData, 360, 160)}</div>
     </div>
   </div>`;
 }
@@ -157,7 +157,7 @@ function renderRecentOrders() {
       <div class="panel-header-title">${I.wrench} Ordens de Serviço Recentes</div>
       <button class="link-button-blue" data-action="nav.go" data-view="orders">Ver todas ${I.arrow}</button>
     </div>
-    <div class="table-responsive-wrapper"><table>
+    <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="Ordens de serviço recentes"><table>
       <thead><tr><th>Código</th><th>Título</th><th>Máquina</th><th>Tipo</th><th>Prioridade</th><th>Status</th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>

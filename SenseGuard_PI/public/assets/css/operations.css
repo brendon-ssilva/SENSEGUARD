@@ -31,5 +31,4 @@
 .monitor-axis { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 11px; margin-bottom: 12px; }
 .machine-monitor details { margin-top: 12px; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
-@media(max-width: 700px) { .operations-intro { flex-direction: column; align-items: stretch; padding: 16px; } .monitor-controls { grid-template-columns: 1fr; } .monitor-axis { flex-wrap: wrap; } .monitoring-status { padding-inline: 12px; } }
 @media(prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }

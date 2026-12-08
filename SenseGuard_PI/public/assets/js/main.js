@@ -1,5 +1,6 @@
 /* Ponto de entrada do painel: registra views e ações e carrega os dados iniciais. */
 import { initEvents, registerActions, registerInputs } from "./events.js";
+import { initMobileNavigation } from "./ui/mobile-navigation.js";
 import { fetchJson } from "./api.js";
 import { refreshAllData, startMonitoring } from "./data.js";
 import { registerShell, registerView } from "./view-host.js";
@@ -50,6 +51,7 @@ registerInputs({
 });
 
 initEvents();
+initMobileNavigation();
 
 async function boot() {
   const profile = fetchJson("api.php?entity=me")

@@ -66,7 +66,7 @@ export function renderAudit() {
       <button class="button-primary" data-action="audit.refresh">Atualizar</button>
     </div>
     <div class="panel-card">
-      <div class="table-responsive-wrapper"><table>
+      <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="Auditoria"><table>
         <thead><tr><th>Data e hora</th><th>Usuário</th><th>Ação</th><th>Entidade</th><th>Registro</th><th>Alterações</th><th>IP</th></tr></thead>
         <tbody>${state.audit.map(auditRow).join("") || emptyRow(7, I.clipboard, "Nenhum evento registrado")}</tbody>
       </table></div>

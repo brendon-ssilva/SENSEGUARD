@@ -14,7 +14,7 @@ function step(target, options, overlap = 0) {
 }
 
 const loginCard = document.getElementById("login_card");
-step(loginCard, { x: 48, duration: 0.8 });
+step(loginCard, { x: window.matchMedia("(min-width: 901px)").matches ? 48 : 0, duration: 0.8 });
 step(document.getElementById("brand_container"), { y: 24, duration: 0.6 }, 0.5);
 step(document.getElementById("hero_eyebrow"), { y: 16, duration: 0.5 }, 0.4);
 step(document.getElementById("hero_headline"), { y: 20, duration: 0.6 }, 0.35);
@@ -39,7 +39,7 @@ document.querySelectorAll(".statistic-value").forEach((el) => {
 
 /* ── Leve paralaxe do cartão com o mouse ── */
 const loginPanel = document.querySelector(".login-panel");
-if (loginPanel && loginCard && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+if (loginPanel && loginCard && window.matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)").matches) {
   loginCard.style.transition = `transform 0.6s ${EASE.out}`;
 
   loginPanel.addEventListener("mousemove", (event) => {

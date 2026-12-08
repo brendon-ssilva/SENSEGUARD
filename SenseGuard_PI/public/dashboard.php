@@ -53,10 +53,10 @@ $csrfToken = View::e($app->csrf()->token());
     <link rel="stylesheet" href="<?= View::asset('assets/css/modal.css') ?>" />
     <link rel="stylesheet" href="<?= View::asset('assets/css/forms.css') ?>" />
     <link rel="stylesheet" href="<?= View::asset('assets/css/utilities.css') ?>" />
-    <link rel="stylesheet" href="<?= View::asset('assets/css/responsive.css') ?>" />
     <link rel="stylesheet" href="<?= View::asset('assets/css/settings.css') ?>" />
     <link rel="stylesheet" href="<?= View::asset('assets/css/theme.css') ?>" />
     <link rel="stylesheet" href="<?= View::asset('assets/css/operations.css') ?>" />
+    <link rel="stylesheet" href="<?= View::asset('assets/css/responsive.css') ?>" />
     <script src="<?= View::asset('assets/js/theme-init.js') ?>"></script>
   </head>
   <body>
@@ -81,9 +81,14 @@ $csrfToken = View::e($app->csrf()->token());
             <span class="brand-name">SenseGuard</span>
             <span class="brand-version">Industrial v<?= View::e(App::VERSION) ?></span>
           </div>
+          <button type="button" class="mobile-nav-toggle" id="mobile_nav_toggle" aria-controls="sidebar_content" aria-expanded="false">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+            Menu
+          </button>
         </header>
 
-        <nav id="navigation_menu" class="navigation-menu"></nav>
+        <div id="sidebar_content" class="sidebar-content">
+        <nav id="navigation_menu" class="navigation-menu" aria-label="Navegação principal"></nav>
 
         <div class="sidebar-footer">
           <button type="button" class="nav-button w-full" id="settings_nav_button" data-action="nav.go" data-view="settings">
@@ -119,6 +124,7 @@ $csrfToken = View::e($app->csrf()->token());
           <button type="button" class="profile-logout-button" id="profile_logout_button" data-action="session.logout" aria-label="Sair da conta" title="Sair da conta">
             <span aria-hidden="true">↪</span> Sair
           </button>
+        </div>
         </div>
       </aside>
 

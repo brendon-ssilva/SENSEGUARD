@@ -24,7 +24,7 @@
 
 html,
 body {
-  height: 100%;
+  min-height: 100%;
   font-family:
     -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background: var(--bg-deep);
@@ -35,19 +35,23 @@ body {
 /* ─── Layout ─── */
 .login-wrapper {
   display: flex;
-  height: 100%;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 /* ─── Presentation Panel ─── */
 .presentation-panel {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 3rem;
+  gap: 2rem;
+  padding: clamp(1rem, 5vw, 3rem);
   position: relative;
   overflow: hidden;
-  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
   background: linear-gradient(160deg, #0f1525 0%, #0f1117 60%);
 }
 
@@ -286,12 +290,16 @@ body {
 
 /* ─── Login Panel ─── */
 .login-panel {
-  width: 440px;
+  order: -1;
+  width: 100%;
+  min-width: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1.5rem;
+  padding: clamp(.75rem, 4vw, 1.5rem);
   position: relative;
   overflow: hidden;
 }
@@ -336,7 +344,7 @@ body {
 }
 
 .login-card-content {
-  padding: 2rem;
+  padding: clamp(1rem, 5vw, 2rem);
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
@@ -344,7 +352,7 @@ body {
 
 /* Mobile Brand Configuration */
 .mobile-brand-container {
-  display: none;
+  display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.75rem;
@@ -430,7 +438,8 @@ label {
 
 input[type="email"],
 input[type="password"],
-input[type="text"] {
+input[type="text"],
+input[type="tel"] {
   width: 100%;
   padding: 0.65rem 0.75rem 0.65rem 2.2rem;
   font-size: 0.85rem;
@@ -656,24 +665,42 @@ input:focus {
 }
 
 /* ─── Responsive ─── */
-@media (max-width: 900px) {
-  .presentation-panel {
-    display: none;
-  }
-
-  .login-panel {
-    width: 100%;
-    background: var(--bg-deep);
-  }
-
-  .mobile-brand-container {
-    display: flex;
-  }
-}
-
 /* Input autofill fix */
 input:-webkit-autofill,
 input:-webkit-autofill:focus {
   transition: background-color 9999s ease-in-out 0s;
   -webkit-text-fill-color: var(--text-1) !important;
+}
+/* A apresentação original fica abaixo do formulário, sem eliminar conteúdo. */
+.presentation-panel .brand-container { display: none; }
+.hero-headline { font-size: clamp(1.7rem, 5vw, 2.4rem); overflow-wrap: anywhere; }
+.statistics-container { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; padding: .8rem; }
+.statistic-item { min-width: 0; overflow-wrap: anywhere; }
+.quick-access-roles, .form-group-header { flex-wrap: wrap; gap: .5rem; }
+.login-card-content, .form-group, .input-wrapper { min-width: 0; }
+.login-card { overflow-wrap: anywhere; }
+.login-form input { min-width: 0; max-width: 100%; min-height: 44px; font-size: 1rem; }
+#password_input { padding-right: 3.2rem; }
+.password-toggle-button { right: .25rem; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
+.forgot-password-button, .role-button, .submit-button { min-height: 44px; }
+.login-card-footer { padding-inline: clamp(1rem, 5vw, 2rem); }
+:where(button, input, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (min-width: 901px) {
+  .login-wrapper { flex-direction: row; }
+  .presentation-panel { gap: 0; padding: 3rem; border-bottom: 0; border-right: 1px solid var(--border); }
+  .presentation-panel .brand-container { display: flex; }
+  .login-panel { order: 0; width: 440px; min-height: 0; padding: 1.5rem; }
+  .mobile-brand-container { display: none; }
+  .login-card-content { padding: 2rem; }
+  .hero-headline { font-size: 2.4rem; }
+  .statistics-container { gap: 1rem; padding: 1.2rem; }
+  .login-card-footer { padding-inline: 2rem; }
+  .login-form input { font-size: .85rem; min-height: 0; }
+  .password-toggle-button { right: .75rem; min-width: 0; min-height: 0; }
+  .forgot-password-button, .role-button, .submit-button { min-height: 0; }
+}
+@media (pointer: coarse) {
+  .login-form input, .forgot-password-button, .role-button, .submit-button { min-height: 44px; }
+  .password-toggle-button { min-width: 44px; min-height: 44px; }
+  .login-form input { font-size: 1rem; }
 }
