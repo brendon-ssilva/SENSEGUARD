@@ -10,6 +10,7 @@ use SenseGuard\Domain\ReadingOrigin;
 use SenseGuard\Domain\SensorStatus;
 use SenseGuard\Domain\SensorStatusRules;
 use SenseGuard\Domain\Specs;
+use SenseGuard\Domain\CatalogCompleteness;
 use SenseGuard\Http\ApiException;
 use SenseGuard\Http\Request;
 use SenseGuard\Http\Response;
@@ -191,6 +192,8 @@ final class SensorController extends ResourceController
         $out = ['id' => (string) $row['id_sensor']]
             + Fields::present($row, Specs::SENSOR)
             + ['machineId' => $row['id_maquina'] === null ? null : (string) $row['id_maquina']];
+
+        $out['missingFields'] = CatalogCompleteness::missing('sensors', $row);
 
         // Status gravado (usado pelo formulário) x status exibido (pode virar offline por falta de leituras).
         $out['storedStatus'] = (string) $row['status'];

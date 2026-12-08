@@ -20,8 +20,8 @@ final class CsvReadingParser
     public const MAX_BYTES = 2097152;
     private const MAX_LINE = 4096;
 
-    /** @return list<ReadingRow> */
-    public static function parse(string $path, int $limit = self::MAX_ROWS, ?int $now = null): array
+    /** @return list<array{line:int,data:array<string,mixed>|null,error:ReadingError|null}> */
+    public static function parse(string $path, int $limit = self::MAX_ROWS, ?int $now = null, string $kind = 'readings'): array
     {
         $handle = fopen($path, 'rb');
         if ($handle === false) {
@@ -34,14 +34,28 @@ final class CsvReadingParser
             }
             $header = (string) preg_replace('/^\xEF\xBB\xBF/', '', $header);
             $delimiter = null;
+            $columns = self::HEADER;
             foreach ([',', ';'] as $candidate) {
-                if (self::fields($header, $candidate) === self::HEADER) {
-                    $delimiter = $candidate;
-                    break;
+                $parsedHeader = self::fields($header, $candidate);
+                if ($parsedHeader === null) {
+                    continue;
                 }
+                if ($kind === 'readings') {
+                    if ($parsedHeader !== self::HEADER) {
+                        continue;
+                    }
+                } else {
+                    try {
+                        $columns = CatalogFields::header($kind, $parsedHeader);
+                    } catch (ApiException) {
+                        continue;
+                    }
+                }
+                $delimiter = $candidate;
+                break;
             }
             if ($delimiter === null) {
-                throw new ApiException(422, 'Cabeçalho esperado: sensorId,value,readAt.', 'arquivo');
+                throw new ApiException(422, $kind === 'readings' ? 'Cabeçalho esperado: sensorId,value,readAt.' : 'Cabeçalho inválido. Confira as colunas obrigatórias e o modelo do cadastro.', 'arquivo');
             }
             $rows = [];
             $line = 1;
@@ -55,10 +69,10 @@ final class CsvReadingParser
                 }
                 try {
                     $fields = self::fields($raw, $delimiter);
-                    if ($fields === null || count($fields) !== 3) {
-                        throw new ApiException(422, 'A linha deve conter três colunas CSV válidas.', 'arquivo');
+                    if ($fields === null || count($fields) !== count($columns)) {
+                        throw new ApiException(422, 'A linha deve conter a mesma quantidade de colunas do cabeçalho.', 'arquivo');
                     }
-                    $rows[] = ['line' => $line, 'data' => self::normalize($fields, $now), 'error' => null];
+                    $rows[] = ['line' => $line, 'data' => $kind === 'readings' ? self::normalize($fields, $now) : CatalogFields::normalize($kind, $columns, $fields), 'error' => null];
                 } catch (ApiException $e) {
                     $rows[] = ['line' => $line, 'data' => null, 'error' => self::error($line, $e->field() ?? 'arquivo', 'INVALID_VALUE', $e->getMessage())];
                 }

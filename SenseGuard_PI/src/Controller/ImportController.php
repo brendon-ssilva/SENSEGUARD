@@ -7,6 +7,8 @@ use SenseGuard\Http\ApiException;
 use SenseGuard\Http\Request;
 use SenseGuard\Http\Response;
 use SenseGuard\Service\CsvReadingParser;
+use SenseGuard\Service\CatalogFields;
+use SenseGuard\Service\CatalogImport;
 use SenseGuard\Service\ReadingImport;
 use SenseGuard\Service\XlsxReadingParser;
 
@@ -29,7 +31,23 @@ final class ImportController extends ApiController
     public function formats(Request $request): Response
     {
         $this->requireWrite();
-        return Response::json(['formatos' => XlsxReadingParser::available() ? ['csv', 'xlsx'] : ['csv'], 'entidade' => 'readings', 'cabecalho' => CsvReadingParser::HEADER] + $this->limits());
+        $kind = $this->kind($request);
+        return Response::json([
+            'formatos' => XlsxReadingParser::available() ? ['csv', 'xlsx'] : ['csv'],
+            'entidade' => $kind,
+            'cabecalho' => $kind === 'readings' ? CsvReadingParser::HEADER : array_keys(CatalogFields::columns($kind)),
+            'obrigatorios' => $kind === 'readings' ? CsvReadingParser::HEADER : CatalogFields::REQUIRED[$kind],
+            'rotulos' => $kind === 'readings' ? [] : CatalogFields::columns($kind),
+        ] + $this->limits());
+    }
+
+    private function kind(Request $request): string
+    {
+        $kind = $request->query('tipo') ?? 'readings';
+        if (!in_array($kind, ['readings','machines','sensors'], true)) {
+            throw new ApiException(400, 'Tipo de importação inválido.', 'tipo');
+        }
+        return $kind;
     }
 
     public function show(Request $request): Response
@@ -41,6 +59,7 @@ final class ImportController extends ApiController
     public function store(Request $request, bool $validateOnly = false): Response
     {
         $this->requireWrite();
+        $kind = $this->kind($request);
         $limits = $this->limits();
         $file = $request->uploadedFile('arquivo', $limits['max_bytes']);
         $path = $file['tmp_name'];
@@ -59,12 +78,15 @@ final class ImportController extends ApiController
             throw new ApiException(415, 'O conteúdo não corresponde ao formato informado.', 'arquivo');
         }
         $rows = $format === 'csv'
-            ? CsvReadingParser::parse($path, $limits['max_registros'])
-            : XlsxReadingParser::parse($path, $limits['max_registros']);
-        $result = $this->service()->process($rows, $validateOnly, $format);
+            ? CsvReadingParser::parse($path, $limits['max_registros'], null, $kind)
+            : XlsxReadingParser::parse($path, $limits['max_registros'], null, $kind);
+        $result = $kind === 'readings'
+            ? $this->service()->process($rows, $validateOnly, $format)
+            : (new CatalogImport($this->ctx->pdo, $this->ctx->user->corporationId, $this->ctx->user->id))
+                ->process($kind, $rows, $validateOnly, $format);
         if (!$validateOnly) {
             $this->ctx->audit->record('imports', (int) $result['importacao_id'], 'create', [
-                'status' => $result['status'], 'total' => $result['total_registros'], 'importados' => $result['registros_importados'],
+                'entidade' => $kind, 'status' => $result['status'], 'total' => $result['total_registros'], 'importados' => $result['registros_importados'],
                 'rejeitados' => $result['registros_rejeitados'], 'duplicados' => $result['registros_duplicados'],
             ]);
         }

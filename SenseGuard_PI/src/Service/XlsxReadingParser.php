@@ -29,8 +29,8 @@ final class XlsxReadingParser
         throw new ApiException(422, $message, 'arquivo');
     }
 
-    /** @return list<ReadingRow> */
-    public static function parse(string $path, int $limit = CsvReadingParser::MAX_ROWS, ?int $now = null): array
+    /** @return list<array{line:int,data:array<string,mixed>|null,error:array{linha:int,campo:string,codigo:string,mensagem:string}|null}> */
+    public static function parse(string $path, int $limit = CsvReadingParser::MAX_ROWS, ?int $now = null, string $kind = 'readings'): array
     {
         if (!self::available()) {
             throw new ApiException(415, 'XLSX indisponível: habilite as extensões PHP zip e dom.', 'arquivo');
@@ -104,7 +104,7 @@ final class XlsxReadingParser
             if ($doc->getElementsByTagNameNS(self::NS, 'f')->length > 0 || $doc->getElementsByTagNameNS(self::NS, 'mergeCell')->length > 0) {
                 self::invalid('Fórmulas e células mescladas não são aceitas. Cole somente valores.');
             }
-            return self::rows($doc, $shared, $date1904, $limit, $now);
+            return self::rows($doc, $shared, $date1904, $limit, $now, $kind);
         } finally {
             $zip->close();
         }
@@ -184,25 +184,27 @@ final class XlsxReadingParser
 
     /**
      * @param list<string> $shared
-     * @return list<ReadingRow>
+     * @return list<array{line:int,data:array<string,mixed>|null,error:array{linha:int,campo:string,codigo:string,mensagem:string}|null}>
      */
-    private static function rows(DOMDocument $doc, array $shared, bool $date1904, int $limit, ?int $now): array
+    private static function rows(DOMDocument $doc, array $shared, bool $date1904, int $limit, ?int $now, string $entity): array
     {
         $rows = [];
         $previous = 0;
         $header = false;
+        $columns = CsvReadingParser::HEADER;
+        $maxColumns = $entity === 'readings' ? 3 : count(CatalogFields::columns($entity));
         foreach ($doc->getElementsByTagNameNS(self::NS, 'row') as $row) {
             $number = $row->getAttribute('r');
             if (!ctype_digit($number) || (int) $number <= $previous || (int) $number > 1048576) {
                 self::invalid('Numeração de linhas XLSX inválida.');
             }
             $line = $previous = (int) $number;
-            $cells = ['', '', ''];
+            $cells = array_fill(0, $header ? count($columns) : $maxColumns, '');
             $seen = [];
             foreach ($row->getElementsByTagNameNS(self::NS, 'c') as $cell) {
                 $ref = $cell->getAttribute('r');
-                if (!preg_match('/^([A-C])' . $line . '$/D', $ref, $m) || isset($seen[$ref])) {
-                    self::invalid('A planilha deve conter exclusivamente as colunas A, B e C.');
+                if (!preg_match('/^([A-J])' . $line . '$/D', $ref, $m) || isset($seen[$ref]) || ord($m[1]) - 65 >= count($cells)) {
+                    self::invalid('Coluna fora do cabeçalho ou referência XLSX inválida.');
                 }
                 $seen[$ref] = true;
                 $i = ord($m[1]) - 65;
@@ -217,9 +219,18 @@ final class XlsxReadingParser
                     }
                     $value = $shared[(int) $value];
                 } elseif (!in_array($kind, ['', 'n', 'd', 'str'], true)) {
+                    if ($entity !== 'readings') {
+                        self::invalid('Tipo de célula incompatível com o cadastro.');
+                    }
                     $value = '!TIPO_INVALIDO';
-                } elseif ($i === 2 && $line > 1 && in_array($kind, ['', 'n'], true) && $value !== '') {
-                    $value = self::serialDate($value, $date1904);
+                 } elseif ($line > 1 && in_array($kind, ['', 'n'], true) && $value !== '') {
+                    $column = $columns[$i] ?? '';
+                    if ($column === 'readAt') {
+                        $value = self::serialDate($value, $date1904);
+                    } elseif (in_array($column, ['installDate','lastMaintenance','nextMaintenance'], true)) {
+                        $dateValue = self::serialDate($value, $date1904);
+                        $value = $dateValue !== '' && str_ends_with($dateValue, ' 00:00:00') ? substr($dateValue, 0, 10) : '!DATA_INVALIDA';
+                    }
                 }
                 if (strlen($value) > 4096) {
                     self::invalid('Célula XLSX muito extensa.');
@@ -227,20 +238,30 @@ final class XlsxReadingParser
                 $cells[$i] = $value;
             }
             if (!$header) {
-                if ($line !== 1 || $cells !== CsvReadingParser::HEADER) {
-                    self::invalid('Cabeçalho esperado na linha 1: sensorId,value,readAt.');
+                if ($line !== 1) {
+                    self::invalid('O cabeçalho deve estar na primeira linha.');
+                }
+                if ($entity === 'readings') {
+                    if ($cells !== CsvReadingParser::HEADER) {
+                        self::invalid('Cabeçalho esperado na linha 1: sensorId,value,readAt.');
+                    }
+                } else {
+                    while ($cells !== [] && end($cells) === '') {
+                        array_pop($cells);
+                    }
+                    $columns = CatalogFields::header($entity, $cells);
                 }
                 $header = true;
                 continue;
             }
-            if ($cells === ['', '', '']) {
+            if (count(array_filter($cells, static fn (string $v): bool => trim($v) !== '')) === 0) {
                 continue;
             }
             if (count($rows) >= $limit) {
                 throw new ApiException(413, 'Limite de registros excedido.', 'arquivo');
             }
             try {
-                $rows[] = ['line' => $line, 'data' => CsvReadingParser::normalize($cells, $now), 'error' => null];
+                $rows[] = ['line' => $line, 'data' => $entity === 'readings' ? CsvReadingParser::normalize($cells, $now) : CatalogFields::normalize($entity, $columns, $cells), 'error' => null];
             } catch (ApiException $e) {
                 $rows[] = ['line' => $line, 'data' => null, 'error' => CsvReadingParser::error($line, $e->field() ?? 'arquivo', 'INVALID_VALUE', $e->getMessage())];
             }

@@ -6,6 +6,7 @@ namespace SenseGuard\Controller;
 
 use SenseGuard\Core\Database;
 use SenseGuard\Domain\Specs;
+use SenseGuard\Domain\CatalogCompleteness;
 use SenseGuard\Http\ApiException;
 use SenseGuard\Http\Request;
 use SenseGuard\Http\Response;
@@ -165,6 +166,6 @@ final class MachineController extends ResourceController
     {
         return ['id' => (string) $row['id_maquina']]
             + Fields::present($row, Specs::MACHINE)
-            + ['sensorIds' => $sensorIds];
+            + ['sensorIds' => $sensorIds, 'missingFields' => CatalogCompleteness::missing('machines', $row)];
     }
 }
