@@ -5,6 +5,7 @@ import { h } from "../../public/assets/js/utils/dom.js";
 import { daysUntil, formatDateTime, avatarInitials, localDateTime } from "../../public/assets/js/utils/format.js";
 import { renderBarChart, renderDonut } from "../../public/assets/js/ui/charts.js";
 import { state } from "../../public/assets/js/state.js";
+import { renderImports } from "../../public/assets/js/views/imports.js";
 import { renderDashboard } from "../../public/assets/js/views/dashboard.js";
 import { renderMachines } from "../../public/assets/js/views/machines.js";
 import { renderSensors } from "../../public/assets/js/views/sensors.js";
@@ -106,4 +107,19 @@ test("estado de exclusão mostra confirmar/cancelar", () => {
   assert.match(renderSensors(), /data-action="sensors\.confirmDelete" data-id="1"/);
   assert.match(renderSensors(), /data-action="delete\.clear"/);
   state.deleteId = null;
+});
+
+
+test("pendências cadastrais são sinalizadas e o painel respeita perfil", () => {
+  seed("admin");
+  state.machines[0].missingFields=["Fabricante","<script>"];
+  state.sensors[0].missingFields=["Unidade de medida"];
+  assert.match(renderMachines(), /Cadastro incompleto/);
+  assert.match(renderSensors(), /Unidade de medida/);
+  const {html}=renderImports();
+  assert.match(html,/Completar cadastro/);
+  assert.match(html,/2 registros com pendências/);
+  assert.doesNotMatch(html,/<script>/);
+  seed("tecnico");
+  assert.match(renderImports(),/não permite importar/);
 });

@@ -21,6 +21,9 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'SenseGuard-Data-Generator'))
 from app.readings import SensorInfo, make_reading_plan
 from app.import_export import export_import_file
+from app.assets import make_asset_plan, PROFILES
+from app.catalog_export import export_catalog
+from datetime import date
 
 BASE = os.environ.get('SG_IMPORT_TEST_URL', 'http://127.0.0.1:8765')
 if not re.fullmatch(r'http://127\.0\.0\.1:\d{1,5}', BASE):
@@ -91,7 +94,7 @@ def main():
         conn.commit()
         admin, csrf = login(emails[0,'admin'],pw)
         tech, tech_csrf = login(emails[0,'tecnico'],pw)
-        other, _ = login(emails[1,'admin'],pw)
+        other, other_csrf = login(emails[1,'admin'],pw)
         def count():
             conn.rollback()
             cur.execute('SELECT COUNT(*) FROM dados WHERE id_corporacao=%s',(corp_ids[0],))
@@ -167,6 +170,61 @@ def main():
             finally:
                 cur.execute('DROP TRIGGER sg_import_test_failure')
                 conn.commit()
+            # Cadastros: exporta ambos os tipos do mesmo plano e vincula por série.
+            p = make_asset_plan(corp_ids[0],None,2,'Compressor',{k:1 if k=='temperatura' else 0 for k in PROFILES},date(2026,1,1))
+            machines=d/'machines.csv'
+            assets=d/'sensors.xlsx'
+            export_catalog(p,'machines',machines,'minimal')
+            export_catalog(p,'sensors',assets,'minimal')
+            def upload_kind(path, kind, validate=False, op=admin, csrf_token=csrf):
+                return upload(op,csrf_token,path,('imports-validate' if validate else 'imports')+'&tipo='+kind)
+            assert upload_kind(machines,'machines',op=tech,csrf_token=tech_csrf)[0]==403
+            code,r=upload_kind(machines,'machines',True)
+            assert code==200 and r['registros_com_pendencias']==2 and r['registros_importados']==0,(code,r)
+            code,r=upload_kind(machines,'machines')
+            assert code==201 and r['status']=='concluido_com_pendencias' and r['registros_importados']==2,(code,r)
+            mid=r['cadastros'][0]['id']
+            assert upload_kind(machines,'machines')[0]==422
+            code,r=upload_kind(assets,'sensors')
+            assert code==201 and r['registros_com_pendencias']==2 and r['registros_importados']==2,(code,r)
+            sid=r['cadastros'][0]['id']
+            assert upload_kind(assets,'sensors')[0]==422
+            def detail(kind, ident, op=admin):
+                code,raw=request(op,'api.php?entity='+kind+'&id='+ident)
+                return code,json.loads(raw)
+            code,m=detail('machines',mid)
+            assert code==200 and 'Fabricante' in m['missingFields'] and m['status']=='inativo',(code,m)
+            code,s=detail('sensors',sid)
+            assert code==200 and s['machineId']==mid and s['status']=='offline' and s['lastReadingAt']=='' and 'Unidade de medida' in s['missingFields'],(code,s)
+            assert detail('machines',mid,other)[0]==404
+            assert upload_kind(assets,'sensors',op=other,csrf_token=other_csrf)[0]==422
+            assert count()==9
+            payload={k:m[k] for k in ('name','serialNumber','model','manufacturer','location','department','status','installDate','lastMaintenance','nextMaintenance','sensorIds')}
+            payload.update(model='M1',manufacturer='Fabricante teste',location='Galpão A',department='Produção',installDate='2024-01-01',lastMaintenance='2024-02-01',nextMaintenance='2025-02-01')
+            req=urllib.request.Request(BASE+'/api.php?entity=machines&id='+mid,data=json.dumps(payload).encode(),method='PUT',headers={'Content-Type':'application/json','X-CSRF-Token':csrf})
+            with admin.open(req) as res:
+                assert json.loads(res.read())['missingFields']==[]
+            assert detail('machines',mid)[1]['missingFields']==[]
+            invalid=d/'invalid-machines.csv'
+            invalid.write_text('name;serialNumber\nNova;NEW-XYZ\n;BAD-XYZ\n',encoding='utf-8')
+            code,r=upload_kind(invalid,'machines')
+            assert code==422 and r['registros_importados']==0 and r['registros_rejeitados']==1,(code,r)
+            names=d/'names.csv'
+            names.write_text('Nome\nMotor sem série\nMOTOR SEM SÉRIE\n',encoding='utf-8')
+            code,r=upload_kind(names,'machines')
+            assert code==422 and r['registros_duplicados']==1,(code,r)
+            names.write_text('Nome\nBomba reserva\n',encoding='utf-8')
+            code,r=upload_kind(names,'machines')
+            assert code==201 and r['registros_com_pendencias']==1,(code,r)
+            # Verifica também os formatos inversos, com uma nova prévia.
+            p2=make_asset_plan(corp_ids[0],None,1,'Motor elétrico',{k:1 if k=='corrente' else 0 for k in PROFILES},date(2026,1,1))
+            x=d/'machines.xlsx'; y=d/'sensors.csv'
+            export_catalog(p2,'machines',x); export_catalog(p2,'sensors',y)
+            code,r=upload_kind(x,'machines')
+            assert code==201 and r['registros_com_pendencias']==0,(code,r)
+            code,r=upload_kind(y,'sensors')
+            assert code==201 and r['registros_com_pendencias']==0,(code,r)
+            print('E2E cadastros: CSV, XLSX, mínimos, vínculos, autorização, duplicidade, regularização e atomicidade aprovados.')
         print('E2E: gerador, CSV, XLSX, sessão, CSRF, RBAC, isolamento, duplicidade, validação, rollback lógico e histórico aprovados.')
     finally:
         cur.close()
